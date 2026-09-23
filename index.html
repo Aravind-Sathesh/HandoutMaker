@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Handout Builder</title>
+    <link rel="icon" href="assets/seal.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <h1>Course Handout Builder</h1>
+      <div class="bar-actions">
+        <button type="button" id="new">New</button>
+        <button type="button" id="import">Import</button>
+        <label class="button"
+          >Open…<input
+            type="file"
+            id="open"
+            accept=".json,application/json"
+            hidden
+        /></label>
+        <button type="button" id="save">Save draft</button>
+        <button type="button" id="print" class="primary">Print / PDF</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="editor">
+        <ul id="issues" class="issues" aria-live="polite"></ul>
+        <form id="form" autocomplete="off">
+          <fieldset>
+            <legend>Semester</legend>
+            <div class="grid">
+              <label
+                >Campus
+                <select name="campus">
+                  <option>Pilani</option>
+                  <option>Goa</option>
+                  <option>Hyderabad</option>
+                  <option>Dubai</option>
+                </select>
+              </label>
+              <label
+                >Semester
+                <select name="semester">
+                  <option>First Semester</option>
+                  <option>Second Semester</option>
+                  <option>Summer Term</option>
+                </select>
+              </label>
+              <label
+                >Academic year
+                <input name="year" placeholder="2026-2027" required
+              /></label>
+              <label>Date <input name="date" type="date" required /></label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Course</legend>
+            <div class="grid">
+              <label
+                >Course No.
+                <input name="courseNo" placeholder="CS F212" required
+              /></label>
+              <label
+                >Course Title
+                <input
+                  name="courseTitle"
+                  placeholder="Database Systems"
+                  required
+              /></label>
+              <label class="full"
+                >Instructor-in-charge
+                <input name="ic" placeholder="Prof. …" required
+              /></label>
+            </div>
+            <h3>Instructors</h3>
+            <div class="list" data-list="instructors"></div>
+            <h3>Other staff</h3>
+            <p class="hint">
+              Teaching assistants, tutorial or lab instructors, research scholars… Each
+              group is printed under the instructors with its own heading.
+            </p>
+            <div class="list" data-list="staff"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Scope and objectives</legend>
+            <label
+              >Scope <textarea name="scope" rows="5" required></textarea>
+            </label>
+            <label
+              >Course description <small>optional, as in the bulletin</small
+              ><textarea name="description" rows="3"></textarea>
+            </label>
+            <label>Objectives lead-in <input name="objectivesIntro" /></label>
+            <div class="list" data-list="objectives"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Books</legend>
+            <h3>Text books</h3>
+            <div class="list" data-list="textbooks"></div>
+            <h3>Reference books</h3>
+            <div class="list" data-list="references"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Course plan</legend>
+            <div class="grid">
+              <label
+                >Numbered by
+                <select name="planUnit">
+                  <option>Lecture No.</option>
+                  <option>Week</option>
+                </select>
+              </label>
+              <label
+                >Readings column heading
+                <input
+                  name="chapterHeading"
+                  placeholder="Chapter in the Text Book"
+              /></label>
+            </div>
+            <label
+              >Note above the plan <small>optional</small
+              ><input
+                name="planNote"
+                placeholder="e.g. Course plan with reference to T1"
+            /></label>
+            <div class="list" data-list="plan"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Laboratory</legend>
+            <label class="check"
+              ><input type="checkbox" name="labEnabled" /> This course has a lab
+              component</label
+            >
+            <div id="lab-fields">
+              <div class="list" data-list="experiments"></div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Evaluation scheme</legend>
+            <div class="list" data-list="evaluation"></div>
+            <p class="total" id="weight-total"></p>
+            <label
+              >Note below the table <small>optional</small>
+              <textarea
+                name="evalNote"
+                rows="2"
+                placeholder="e.g. Half of the quizzes will be held before the mid-semester test."
+              ></textarea>
+            </label>
+          </fieldset>
+
+
+          <fieldset>
+            <legend>Policies</legend>
+            <label>Chamber consultation hour <input name="chamber" /></label>
+            <label>Notices <textarea name="notices" rows="2"></textarea></label>
+            <label
+              >Make-up policy <textarea name="makeup" rows="3"></textarea>
+            </label>
+            <label
+              >Criterion for NC <small>optional</small><input name="nc"
+            /></label>
+            <label
+              >Academic honesty and integrity policy
+              <textarea name="honesty" rows="3"></textarea>
+            </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Additional sections</legend>
+            <p class="hint">
+              Anything your department needs that is not above: studio schedule,
+              field visits, project guidelines…
+            </p>
+            <div class="list" data-list="extra"></div>
+          </fieldset>
+        </form>
+      </div>
+
+      <section class="preview" aria-label="Print preview">
+        <div class="preview-head">Preview <span id="page-count"></span></div>
+        <div class="preview-holder">
+          <div class="pages-sizer"><div id="pages" class="pages"></div></div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="import-dialog" class="dialog" aria-labelledby="import-title">
+      <div class="dialog-head">
+        <h2 id="import-title">Import an existing handout <span class="badge">Beta</span></h2>
+        <form method="dialog"><button class="icon" aria-label="Close">✕</button></form>
+      </div>
+      <p class="hint">
+        Have a handout from an earlier semester? A chatbot can move it into this form in
+        four steps.
+      </p>
+      <ol class="steps">
+        <li>
+          <h3>Copy the prompt, and download the sample</h3>
+          <p>
+            The prompt tells the chatbot how to fill in each field. The sample shows it the
+            exact structure to reply in, so the chatbot needs both.
+          </p>
+          <textarea id="import-prompt" rows="6" readonly aria-label="Prompt"></textarea>
+          <div class="step-actions">
+            <button type="button" id="copy-prompt">Copy prompt</button>
+            <button type="button" id="download-sample">Download sample JSON</button>
+          </div>
+        </li>
+        <li>
+          <h3>Give both to your chatbot, with your handout</h3>
+          <p>
+            Open ChatGPT, Gemini or Claude, paste the prompt, and attach your old handout
+            (PDF or Word) and the sample file. If you cannot attach files, paste the
+            sample's contents and then the handout's text after the prompt.
+          </p>
+        </li>
+        <li>
+          <h3>Copy the reply</h3>
+          <p>
+            The chatbot answers with a block of JSON. Use the copy button on that block,
+            or select the whole reply.
+          </p>
+        </li>
+        <li>
+          <h3>Paste it here</h3>
+          <textarea
+            id="import-json"
+            rows="6"
+            placeholder='{ "courseNo": "…", "courseTitle": "…", … }'
+            aria-label="Chatbot reply"
+          ></textarea>
+          <div id="import-result" class="import-result" role="status"></div>
+          <button type="button" id="do-import" class="primary">Import</button>
+          <p class="hint">
+            This replaces what is in the form now. Chatbots can make mistakes: check the
+            result against your old handout before printing.
+          </p>
+        </li>
+      </ol>
+    </dialog>
+
+    <script src="vendor/paged.js"></script>
+    <script src="handout.js"></script>
+    <script src="import.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
