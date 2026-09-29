@@ -36,6 +36,15 @@ const HANDOUT_CSS = `
 .doc .meta td:first-child { width: 42mm; font-style: italic; }
 .doc .meta td:nth-child(2) { width: 5mm; }
 .doc h2 { font-size: 12pt; margin: 16px 0 6px; break-after: avoid; }
+.doc h3 { font-size: 12pt; margin: 14px 0 6px; break-after: avoid; }
+.doc.idoc .banner { text-align: center; margin: 0 0 16px; }
+.doc.idoc .banner p { text-align: center; margin: 0; }
+.doc.idoc .banner .inst { font: 700 12.5pt/1.25 Arial, Helvetica, sans-serif; color: #1a237e; letter-spacing: .02em; }
+.doc.idoc .banner .unit { font: 700 11.5pt/1.3 Arial, Helvetica, sans-serif; color: #1a237e; margin-top: 2px; }
+.doc.idoc .banner .wing { font: 11pt/1.3 Arial, Helvetica, sans-serif; color: #1a237e; margin-top: 1px; }
+.doc.idoc h2 { font-size: 13pt; margin: 18px 0 8px; }
+.doc.idoc .legend { font-size: 10.5pt; font-style: italic; margin: 0 0 8px; text-align: left; }
+.doc.idoc table.pairs td:first-child { font-weight: 700; }
 .doc ul, .doc ol { margin: 0 0 8px; padding-left: 22px; }
 .doc li { margin-bottom: 3px; text-align: justify; }
 .doc .books { list-style: none; padding-left: 0; }
@@ -75,7 +84,7 @@ class KeepWithNext extends Paged.Handler {
     let first = null;
     let last = doc.lastElementChild;
     if (last?.tagName === "TABLE" && !last.tBodies[0]?.rows.length) first = last, last = last.previousElementSibling;
-    if (last?.tagName === "H2") first = last;
+    if (last?.tagName === "H2" || last?.tagName === "H3") first = last;
     if (!first || first === doc.firstElementChild) return; // nothing to move, or it would loop
     const source = chunker.source.querySelector(`[data-ref="${first.dataset.ref}"]`);
     if (!source) return;
@@ -127,7 +136,7 @@ function shareWidths(min, max, room) {
 }
 
 function fitColumns(fragment) {
-  const tables = fragment.querySelectorAll("table.grid-table");
+  const tables = [...fragment.querySelectorAll("table.grid-table")].filter((t) => t.tHead?.rows[0]?.cells.length);
   if (!tables.length) return;
   const style = document.createElement("style");
   style.textContent = HANDOUT_CSS.replace(/@page\s*{[\s\S]*?\n}\n/, "") +
@@ -278,4 +287,277 @@ function render(s) {
   out.push(`<div class="sign">${val(s.ic, "Instructor-in-charge")}<b>Instructor-in-charge</b>${val(s.courseNo, "Course No.")}</div>`);
 
   return `<div class="doc">${out.join("")}</div>`;
+}
+
+// Instructional design (v2). Section order follows the WILP design document.
+function renderV2(s) {
+  const out = [];
+  out.push(`<header class="banner">
+      <p class="inst">BIRLA INSTITUTE OF TECHNOLOGY &amp; SCIENCE, PILANI</p>
+      <p class="unit">WORK INTEGRATED LEARNING PROGRAMMES</p>
+      <p class="wing">Digital Learning</p>
+    </header>`);
+
+  out.push(`<h2>About the course</h2>`, grid(
+    null,
+    [
+      ["Course Title", val(s.courseTitle, "Course Title")],
+      ["Course No(s)", val(s.courseNo, "Course No(s)")],
+      ["Credit Units", s.creditUnits?.trim() ? esc(s.creditUnits) : ""],
+      ["Credit Model", s.creditModel?.trim() ? esc(s.creditModel) : ""],
+      ["Content Authors", s.authors?.trim() ? esc(s.authors) : ""],
+    ],
+    false,
+  ));
+
+  const outcomes = s.outcomes.map((o, i) => [i, o]).filter(([, o]) => o.text.trim());
+  if (outcomes.length) {
+    out.push(`<h2>Learning Outcomes</h2>`, grid(
+      null,
+      outcomes.map(([i, o]) => [`LO${i + 1}`, cell(o.text)]),
+    ));
+  }
+
+  const glossary = s.glossary.filter((r) => ["type", "legend", "description", "proposed"].some((f) => r[f].trim()));
+  if (glossary.length) {
+    out.push(`<h2>Glossary of Terms</h2>`, grid(
+      ["Type", "Legend", "Description", "Proposed No"],
+      glossary.map((r) => [esc(r.type), esc(r.legend), cell(r.description), esc(r.proposed)]),
+    ));
+  }
+
+  const workload = s.workload.filter((r) => r.label.trim() || r.value.trim());
+  if (workload.length) {
+    out.push(`<h2>Recommended Workload model</h2>`, grid(
+      null,
+      workload.map((r) => [esc(r.label), cell(r.value)]),
+      false,
+    ));
+  }
+
+  const numbered = s.modules.filter((m) => m.no.trim() && moduleHasBody(m));
+  if (numbered.length) {
+    out.push(`<h2>High Level Instruction Design</h2>`, grid(
+      ["Module No", "Module Title"],
+      numbered.map((m) => [esc(m.no), esc(m.title)]),
+    ));
+  }
+
+  for (const m of s.modules) {
+    if (!moduleHasBody(m)) continue;
+    const acts = m.activities.filter(activityFilled);
+    out.push(`<h3>${esc(moduleHeading(m))}</h3>`);
+    if (!acts.length) continue;
+    const remark = acts.some((a) => a.remark.trim());
+    const headers = remark ? ["Code", "Title", "Details", "Remark"] : ["Code", "Title", "Details"];
+    out.push(grid(headers, acts.map((a) => {
+      const row = [esc(a.code), esc(a.title), cell(a.details)];
+      if (remark) row.push(cell(a.remark));
+      return row;
+    })));
+  }
+
+  const evaluation = s.evaluation.filter((r) =>
+    ["no", "name", "type", "duration", "weight", "schedule"].some((f) => String(r[f] ?? "").trim()));
+  if (evaluation.length) {
+    const total = evaluation.reduce((a, r) => a + (Number(r.weight) || 0), 0);
+    out.push(`<h2>Evaluation Scheme</h2>`);
+    out.push(`<p class="legend">Legend: EC = Evaluation Component; AN = After Noon Session; FN = Fore Noon Session</p>`);
+    out.push(`<table class="grid-table"><thead><tr>
+        <th>No</th><th>Name</th><th>Type</th><th>Duration</th><th>Weight</th><th>Day, Date, Session, Time</th>
+      </tr></thead><tbody>${evaluation.map((r) => `<tr>
+        <td class="c">${cell(r.no)}</td><td>${cell(r.name)}</td><td class="c">${cell(r.type)}</td>
+        <td class="c">${cell(r.duration)}</td><td class="c">${r.weight === "" || r.weight == null ? "" : `${esc(r.weight)}%`}</td>
+        <td>${cell(r.schedule)}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td></td><td>Total</td><td></td><td></td><td class="c">${total}%</td><td></td></tr></tfoot></table>`);
+    if (s.evalNote.trim()) out.push(prose(s.evalNote));
+  }
+
+  return `<div class="doc idoc">${out.join("")}</div>`;
+}
+
+function moduleHasBody(m) {
+  return !!(m.title.trim() || m.activities.some(activityFilled));
+}
+function activityFilled(a) {
+  return !!(a.code.trim() || a.title.trim() || a.details.trim() || a.remark.trim());
+}
+function moduleHeading(m) {
+  const bare = m.no.trim().replace(/^M\s*/i, "");
+  const title = m.title.trim();
+  if (bare && title) return `Module ${bare} – ${title}`;
+  if (bare) return `Module ${bare}`;
+  return title;
+}
+
+// `headers` is the printed header row, or null for a label/value table with no header.
+// Cell HTML is escaped by the caller (`esc`, `cell` or `val`).
+function grid(headers, rows, centerFirst = true) {
+  const n = (headers || rows[0]).length;
+  const first = centerFirst ? 18 : 46;
+  const head = headers
+    ? `<thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>`
+    : `<colgroup>${Array.from({ length: n }, (_, i) => `<col style="width:${i === 0 ? first : ((100 - first) / (n - 1)).toFixed(2)}%">`).join("")}</colgroup>`;
+  const body = rows.map((r) => `<tr>${r.map((c, i) => `<td${centerFirst && i === 0 ? ' class="c"' : ""}>${c}</td>`).join("")}</tr>`).join("");
+  return `<table class="grid-table${headers ? "" : " pairs"}">${head}<tbody>${body}</tbody></table>`;
+}
+
+// Course plan (v3). A block's concepts and links are edited as lines and stored as lists.
+function parseConcepts(text) {
+  return String(text || "").split("\n").map((line) => {
+    const t = line.trim();
+    if (!t) return null;
+    const m = /^(.*?)\s+[—–-]\s+(.*)$/.exec(t);
+    if (m) return { name: m[1].trim(), contains: m[2].trim() };
+    return { name: t, contains: "" };
+  }).filter(Boolean);
+}
+function conceptsToText(value) {
+  if (typeof value === "string") return value;
+  if (!Array.isArray(value)) return "";
+  return value.map((c) => {
+    if (c == null) return "";
+    if (typeof c !== "object") return String(c);
+    return c.contains ? `${c.name} — ${c.contains}` : (c.name || "");
+  }).filter(Boolean).join("\n");
+}
+function parseLinks(text) {
+  return String(text || "").split("\n").map((line) => {
+    const t = line.trim();
+    if (!t) return null;
+    const m = /^(REQUIRES|RELATED_TO|requires|related(?:\s*to)?)\s*[:\s]\s*(.+)$/i.exec(t);
+    if (!m) return { type: "RELATED_TO", target: t };
+    return { type: /^req/i.test(m[1]) ? "REQUIRES" : "RELATED_TO", target: m[2].trim() };
+  }).filter((l) => l && l.target);
+}
+function linksToText(value) {
+  if (typeof value === "string") return value;
+  if (!Array.isArray(value)) return "";
+  return value.map((l) => {
+    if (l == null || typeof l !== "object") return String(l || "");
+    const target = l.target || l.to || "";
+    return target ? `${l.type || "RELATED_TO"} ${target}` : "";
+  }).filter(Boolean).join("\n");
+}
+function blockText(b, key) {
+  if (key === "concepts") return b.conceptsText != null ? b.conceptsText : conceptsToText(b.concepts);
+  if (key === "links") return b.linksText != null ? b.linksText : linksToText(b.links);
+  return String(b[key] ?? "");
+}
+function blockFilled(b) {
+  return ["code", "topic", "contains", "objective", "reading", "practice", "recordings"].some((k) => blockText(b, k).trim())
+    || parseConcepts(blockText(b, "concepts")).length
+    || parseLinks(blockText(b, "links")).length;
+}
+function planModuleHasBody(m) {
+  return !!(String(m.title || "").trim() || (m.blocks || []).some(blockFilled));
+}
+
+const PLAN_LEGEND = [
+  ["Module", "M", "A standalone quantum of the course. A typical course is a string of modules."],
+  ["Lecture sequence", "LS", "Topic recordings interwoven with questions. About 1.5 hours of self-study; edited video under 45 minutes."],
+  ["Contact hour", "CH", "One live hour for application and student work, not a retelling of the recordings."],
+  ["Homework", "HW", "A sheet the student works after the contact hour. Normally one per module."],
+];
+
+function renderV3(s) {
+  const out = [];
+  out.push(`<header class="banner">
+      <p class="inst">BIRLA INSTITUTE OF TECHNOLOGY &amp; SCIENCE, PILANI</p>
+      <p class="unit">WORK INTEGRATED LEARNING PROGRAMMES</p>
+      <p class="wing">Digital Learning</p>
+    </header>`);
+  out.push(`<h2>About the course</h2>`, grid(null, [
+    ["Course Title", val(s.courseTitle, "Course Title")],
+    ["Course No(s)", val(s.courseNo, "Course No(s)")],
+    ["Credit Units", s.creditUnits?.trim() ? esc(s.creditUnits) : ""],
+    ["Credit Model", s.creditModel?.trim() ? esc(s.creditModel) : ""],
+    ["Content Authors", s.authors?.trim() ? esc(s.authors) : ""],
+  ], false));
+
+  const outcomes = (s.outcomes || []).map((o, i) => [i, o]).filter(([, o]) => String(o.text || "").trim());
+  if (outcomes.length) {
+    out.push(`<h2>Learning Outcomes</h2>`, grid(
+      ["", "Outcome", "Concepts"],
+      outcomes.map(([i, o]) => [`LO${i + 1}`, cell(o.text), cell(o.concepts)]),
+    ));
+  }
+
+  out.push(`<h2>Glossary of Terms</h2>`, grid(
+    ["Type", "Legend", "Description"],
+    PLAN_LEGEND.map((row) => row.map(esc)),
+  ));
+
+  const numbered = (s.modules || []).filter((m) => String(m.no || "").trim() && planModuleHasBody(m));
+  const counts = { LS: 0, CH: 0, HW: 0 };
+  for (const m of s.modules || []) for (const b of m.blocks || []) if (blockFilled(b) && counts[b.kind] != null) counts[b.kind]++;
+  if (numbered.length || counts.LS || counts.CH || counts.HW) {
+    const per = numbered.length ? String(Math.round((counts.LS / numbered.length) * 10) / 10) : "0";
+    out.push(`<h2>Recommended Workload</h2>`, grid(null, [
+      ["No of instruction modules", esc(String(numbered.length))],
+      ["Lecture sequences", esc(String(counts.LS))],
+      ["Lecture sequences per module", esc(per)],
+      ["Self-study time on lecture sequences", esc(`${counts.LS * 1.5} hours`)],
+      ["Contact hours", esc(String(counts.CH))],
+      ["Homework assignments", esc(String(counts.HW))],
+    ].map(([k, v]) => [k, v]), false));
+  }
+
+  if (numbered.length) {
+    out.push(`<h2>High Level Instruction Design</h2>`, grid(
+      ["Module No", "Module Title"],
+      numbered.map((m) => [esc(m.no), esc(m.title)]),
+    ));
+  }
+
+  for (const m of s.modules || []) {
+    if (!planModuleHasBody(m)) continue;
+    const blocks = (m.blocks || []).filter(blockFilled);
+    out.push(`<h3>${esc(moduleHeading(m))}</h3>`);
+    if (blocks.length) {
+      out.push(grid(
+        ["Code", "Topic", "Concepts", "Objective"],
+        blocks.map((b) => [
+          esc([b.kind, b.code].filter(Boolean).join(" ")),
+          `<b>${esc(b.topic)}</b>${blockText(b, "contains").trim() ? `<br>${cell(blockText(b, "contains"))}` : ""}`,
+          conceptsCell(blockText(b, "concepts")),
+          cell(b.objective),
+        ]),
+      ));
+      for (const b of blocks) {
+        const extra = [];
+        if (blockText(b, "reading").trim()) extra.push(`<b>Reading.</b> ${cell(blockText(b, "reading"))}`);
+        if (blockText(b, "practice").trim()) {
+          const practice = b.kind === "HW" ? "Homework" : b.kind === "CH" ? "Contact hour" : "Practice";
+          extra.push(`<b>${practice}.</b> ${cell(blockText(b, "practice"))}`);
+        }
+        if (blockText(b, "recordings").trim()) extra.push(`<b>Recordings.</b> ${cell(blockText(b, "recordings"))}`);
+        const links = parseLinks(blockText(b, "links"));
+        if (links.length) extra.push(links.map((l) => `${esc(l.type)} ${esc(l.target)}`).join("<br>"));
+        if (extra.length) out.push(`<p>${extra.join("<br>")}</p>`);
+      }
+    }
+  }
+
+  const evaluation = (s.evaluation || []).filter((r) =>
+    ["no", "name", "type", "duration", "weight", "schedule", "examines"].some((f) => String(r[f] ?? "").trim()));
+  if (evaluation.length) {
+    const total = evaluation.reduce((a, r) => a + (Number(r.weight) || 0), 0);
+    out.push(`<h2>Evaluation Scheme</h2>`);
+    out.push(`<p class="legend">Legend: EC = Evaluation Component; AN = After Noon Session; FN = Fore Noon Session</p>`);
+    out.push(`<table class="grid-table"><thead><tr>
+        <th>No</th><th>Name</th><th>Type</th><th>Duration</th><th>Weight</th><th>When</th><th>Examines</th>
+      </tr></thead><tbody>${evaluation.map((r) => `<tr>
+        <td class="c">${cell(r.no)}</td><td>${cell(r.name)}</td><td class="c">${cell(r.type)}</td>
+        <td class="c">${cell(r.duration)}</td><td class="c">${r.weight === "" || r.weight == null ? "" : `${esc(r.weight)}%`}</td>
+        <td>${cell(r.schedule)}</td><td>${cell(r.examines)}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td></td><td>Total</td><td></td><td></td><td class="c">${total}%</td><td></td><td></td></tr></tfoot></table>`);
+    if (String(s.evalNote || "").trim()) out.push(prose(s.evalNote));
+  }
+  return `<div class="doc idoc">${out.join("")}</div>`;
+}
+function conceptsCell(text) {
+  const items = parseConcepts(text);
+  if (!items.length) return "";
+  return items.map((c) => (c.contains ? `<b>${esc(c.name)}</b> — ${esc(c.contains)}` : esc(c.name))).join("<br>");
 }

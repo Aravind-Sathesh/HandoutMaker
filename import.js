@@ -6,7 +6,7 @@
 // can never disagree with it.
 function importPrompt(options) {
   const oneOf = (k) => options[k].map((o) => `"${o}"`).join(' | ');
-  return `Convert the attached course handout into JSON with exactly the structure of the attached handout-sample.json. The sample is for a different course: copy its keys and formatting, never its values.
+  return `Convert the attached course handout into JSON with exactly the structure of the attached handout-sample.json. The sample is for a different course: copy its keys and formatting, never its values. Include "format": "v1".
 
 Reply with only the JSON, in one \`\`\`json code block.
 
@@ -28,6 +28,7 @@ RULES
 // A complete, filled-in handout for the chatbot to copy the shape of. Every key is present
 // and every list has at least one entry, so nothing about the format is left to guess.
 const SAMPLE_HANDOUT = {
+  format: 'v1',
   campus: 'Hyderabad',
   semester: 'First Semester',
   year: '2026-2027',
@@ -116,6 +117,198 @@ const SAMPLE_HANDOUT = {
   extra: [
     { heading: 'Attendance', body: 'Attendance will be taken in every class.' },
   ],
+};
+
+function importPromptV2() {
+  return `Convert the attached instructional design document into JSON with exactly the structure of the attached design-sample.json. The sample is for a different course: copy its keys and formatting, never its values. Include "format": "v2".
+
+Reply with only the JSON, in one \`\`\`json code block.
+
+RULES
+1. Copy the document's wording exactly. Do not summarise, rephrase or invent anything. You may correct formatting (stray spaces, broken punctuation, inconsistent capitalisation), as long as the meaning stays the same. If something is missing, use "" for text and [] for lists.
+2. Line breaks: the document wraps text in the middle of sentences, including inside table cells. Join those wrapped lines back into one. In "details" and "remark", put each video, quiz, agenda line or exercise on its own line. Use "\\n\\n" only between real paragraphs in "evalNote", and put each item of a list on its own line starting with "- ".
+3. "outcomes": one string per learning outcome, without the LO number. The form numbers them.
+4. "glossary": one entry per row, {"type", "legend", "description", "proposed"}. Keep "proposed" as printed, including a note such as "16 (2 per module)".
+5. "workload": one entry per row, {"label", "value"}. Keep units and parenthetical notes inside "value".
+6. "modules": one entry per module, in order. "no" is the module number as printed, for example "M1". "title" is the module title without a "Module N" prefix. A review session that sits between modules is its own entry: "no" is "" and "title" is the session name, for example "Contact Hour 3: Review session". Do not also make a separate high-level list; the form builds that from "modules".
+7. "activities": one entry per lecture sequence, contact hour, lab or exercise row inside that module. "code" is the label as printed (LS1.1, CH1.1, LE2, and so on). "title" is the row title. "details" is the list of videos, quizzes, agenda items or exercises, one per line. "remark" is the description beside that row, or "".
+8. "evaluation": one entry per component. "no" is the label as printed (EC-1, and so on) or "". "name" is the component. "type" is as printed (Online, Closed Book, Open Book, and so on). "weight" is a number without %, for example 30. "schedule" is the day, date, session and time as printed.
+9. "evalNote" is any text printed under the evaluation table, including assignment notes, remote-lab exercises and links.`;
+}
+
+// A short filled-in instructional design, so the chatbot can see every key.
+const SAMPLE_DESIGN = {
+  format: 'v2',
+  courseTitle: 'Data Management',
+  courseNo: 'CS ZC213',
+  creditUnits: '4',
+  creditModel: '',
+  authors: 'A. Sharma',
+  outcomes: [
+    'Explain how data is stored and retrieved in a database.',
+    'Design a relational schema for a small application.',
+  ],
+  glossary: [
+    {
+      type: 'Module',
+      legend: 'M',
+      description:
+        'Module is a standalone quantum of designed content. A typical course is delivered using a string of modules. M2 means module 2.',
+      proposed: '8',
+    },
+    {
+      type: 'Lecture Sequence',
+      legend: 'LS',
+      description:
+        'A Lecture sequence will consist of a sequence of topic recordings interwoven with quiz questions.',
+      proposed: '16 (2 per module)',
+    },
+  ],
+  workload: [
+    { label: 'No of instruction modules', value: '8' },
+    { label: 'No of lecture sequences per module', value: '2' },
+    {
+      label: 'Workload per homework assignment per module',
+      value: '2.5 hours (3 credit)\n5 hours (4 credit)\n7.5 hours (5 credit)',
+    },
+  ],
+  modules: [
+    {
+      no: 'M1',
+      title: 'Introduction to Data',
+      activities: [
+        {
+          code: 'LS1.1',
+          title: 'What a database is',
+          details: 'LS1.1 - Data and information\nLS1.1 - Video 1\nQuiz 1.1',
+          remark: 'This sequence introduces data, information and a database.',
+        },
+        {
+          code: 'CH1.1',
+          title: 'Data and information',
+          details: 'Summary of the videos\nExamples of data versus information',
+          remark: '',
+        },
+      ],
+    },
+    { no: '', title: 'Contact Hour 3: Review session', activities: [] },
+    {
+      no: 'M2',
+      title: 'The Relational Model',
+      activities: [
+        {
+          code: 'LS2.1',
+          title: 'Tables, keys and integrity',
+          details: 'LS2.1 - Relations\nLS2.1 - Video 1\nQuiz 2.1',
+          remark: 'Keys and integrity constraints.',
+        },
+      ],
+    },
+  ],
+  evaluation: [
+    { no: 'EC-1', name: 'Assignment', type: 'Online', duration: '', weight: 20, schedule: 'To be announced' },
+    { no: 'EC-2', name: 'Mid-Semester Test', type: 'Closed Book', duration: '1.5 hours', weight: 30, schedule: '' },
+    {
+      no: 'EC-3',
+      name: 'Comprehensive Exam',
+      type: 'Open Book',
+      duration: '3 hours',
+      weight: 50,
+      schedule: 'As per Institute Timetable',
+    },
+  ],
+  evalNote:
+    '- Assignment is based on the virtual lab.\n- Remote lab exercises are listed on the course page.\n\nLink: www.rlab.bits-pilani.ac.in',
+};
+
+function importPromptV3() {
+  return `Convert the attached course document into JSON with exactly the structure of the attached plan-sample.json. The sample is for a different course: copy its keys and formatting, never its values. Include "format": "v3".
+
+Reply with only the JSON, in one \`\`\`json code block.
+
+RULES
+1. Copy the document's wording exactly. Do not summarise, rephrase or invent anything. You may correct formatting, as long as the meaning stays the same. If something is missing, use "" for text and [] for lists.
+2. "outcomes": one entry per learning outcome. "text" is the outcome without its LO number. "concepts" names the concepts it draws on, separated by commas.
+3. "modules": one entry per module, in order. "no" is the module number as printed, for example "M1". "title" is the module title without a "Module N" prefix. A review session between modules is its own entry with "no" equal to "" and the session name as "title".
+4. "blocks": one entry per lecture sequence (LS), contact hour (CH), homework (HW) or review inside that module. "kind" is "LS", "CH", "HW" or "Review". "code" is the label as printed, for example "LS1.1".
+5. "topic" is a short name. "contains" is one or two sentences of what the block covers, built only from that block's wording. Do not write "the student will learn".
+6. "concepts": the ideas in the block, not the video titles. Each is {"name", "contains"}. "contains" is a short phrase, at most 25 words, from the block's own wording. If the block gives only the term, "contains" is "".
+7. "objective" is what the student can do with those concepts. Do not leave it as only "to understand".
+8. "reading" is the chapter or text, or "". "practice" is the contact-hour problems or the homework sheet, or "". "recordings" is an optional note of video titles, or "". Do not put the video list into "concepts" or "contains".
+9. "links": concepts this block depends on or sits beside. {"type": "REQUIRES" or "RELATED_TO", "target": the concept name}. Use [] when the document states none.
+10. "evaluation": one entry per component. "weight" is a number without %. "examines" names the outcomes, for example "LO1, LO2", or "".
+11. Do not invent a glossary or a workload table. The form calculates those from the modules.`;
+}
+
+const SAMPLE_PLAN = {
+  format: 'v3',
+  courseTitle: 'Data Management',
+  courseNo: 'CS ZC213',
+  creditUnits: '4',
+  creditModel: '',
+  authors: 'A. Sharma',
+  outcomes: [
+    { text: 'Explain how data is stored and retrieved in a database.', concepts: 'Data, Information, Database' },
+    { text: 'Design a relational schema for a small application.', concepts: 'Relation, Key, Integrity' },
+  ],
+  modules: [
+    {
+      no: 'M1',
+      title: 'Introduction to Data',
+      blocks: [
+        {
+          kind: 'LS',
+          code: 'LS1.1',
+          topic: 'What a database is',
+          contains: 'Data is stored facts. Information is data arranged so a question can be answered. A database keeps both under one definition.',
+          concepts: [
+            { name: 'Data', contains: 'Stored facts, before they answer a question.' },
+            { name: 'Information', contains: 'Data arranged so a question can be answered.' },
+            { name: 'Database', contains: 'A defined store of data and the relationships among it.' },
+          ],
+          objective: 'Distinguish data, information and a database for a stated question.',
+          reading: '',
+          practice: '',
+          recordings: '',
+          links: [],
+        },
+        {
+          kind: 'CH',
+          code: 'CH1.1',
+          topic: 'Data and information',
+          contains: 'The same fact is data or information depending on the question asked of it.',
+          concepts: [
+            { name: 'Data', contains: 'A fact with no question attached.' },
+            { name: 'Information', contains: 'That fact used to answer a question.' },
+          ],
+          objective: 'Turn a short list of facts into the information a given question needs.',
+          reading: '',
+          practice: 'Given ten facts about a library, say which ones answer "who has the book".',
+          recordings: '',
+          links: [{ type: 'REQUIRES', target: 'Data' }],
+        },
+        {
+          kind: 'HW',
+          code: 'HW1',
+          topic: 'A small collection',
+          contains: 'A collection needs a question, the facts that answer it, and the facts that do not.',
+          concepts: [{ name: 'Database', contains: 'The facts kept, and the question they serve.' }],
+          objective: 'Write the facts a small database must keep for one question.',
+          reading: '',
+          practice: 'Choose a question about a workplace and list the facts the database must store.',
+          recordings: '',
+          links: [{ type: 'REQUIRES', target: 'Database' }],
+        },
+      ],
+    },
+    { no: '', title: 'Contact Hour 3: Review session', blocks: [] },
+  ],
+  evaluation: [
+    { no: 'EC-1', name: 'Assignment', type: 'Online', duration: '', weight: 20, schedule: 'To be announced', examines: 'LO1' },
+    { no: 'EC-2', name: 'Mid-Semester Test', type: 'Closed Book', duration: '1.5 hours', weight: 30, schedule: '', examines: 'LO1' },
+    { no: 'EC-3', name: 'Comprehensive Exam', type: 'Open Book', duration: '3 hours', weight: 50, schedule: 'As per Institute Timetable', examines: 'LO1, LO2' },
+  ],
+  evalNote: 'The assignment is the homework sheet from module 1.',
 };
 
 // The JSON object in a chatbot reply: inside a ```json fence if there is one, otherwise

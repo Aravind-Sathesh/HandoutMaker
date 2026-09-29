@@ -11,6 +11,14 @@
     <header class="bar">
       <h1>Course Handout Builder</h1>
       <div class="bar-actions">
+        <label class="format-switch"
+          >Document
+          <select id="format" aria-label="Document version">
+            <option value="v1">v1 — Part II handout</option>
+            <option value="v2">v2 — Instructional design</option>
+            <option value="v3">v3 — Course plan</option>
+          </select>
+        </label>
         <button type="button" id="new">New</button>
         <button type="button" id="import">Import</button>
         <label class="button"
@@ -184,6 +192,131 @@
             <div class="list" data-list="extra"></div>
           </fieldset>
         </form>
+
+        <form id="form-v2" autocomplete="off" hidden>
+          <fieldset>
+            <legend>About the course</legend>
+            <div class="grid">
+              <label class="full"
+                >Course title
+                <input name="courseTitle" placeholder="Instrumentation and Control" required
+              /></label>
+              <label
+                >Course no(s)
+                <input name="courseNo" placeholder="ET ZC341 / ET ZC344" required
+              /></label>
+              <label>Credit units <input name="creditUnits" placeholder="5" /></label>
+              <label>Credit model <input name="creditModel" /></label>
+              <label class="full"
+                >Content authors <input name="authors" placeholder="Name"
+              /></label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Learning outcomes</legend>
+            <div class="list" data-list="outcomes"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Glossary of terms</legend>
+            <p class="hint">
+              A new document starts with the four standard rows. Change the proposed
+              numbers for this course; every cell can be edited.
+            </p>
+            <div class="list" data-list="glossary"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Recommended workload</legend>
+            <p class="hint">
+              The usual lines are filled in. Change the numbers to match this course.
+            </p>
+            <div class="list" data-list="workload"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Modules</legend>
+            <p class="hint">
+              Each module is a block in the document, and the high-level table is built
+              from these. In an activity, put one video, quiz, agenda line or exercise
+              on each line of the details. A review session between modules is a block
+              of its own: leave the number blank and put the session name in the title,
+              for example Contact Hour 9: Review session.
+            </p>
+            <div id="modules"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Evaluation scheme</legend>
+            <div class="list" data-list="evaluation"></div>
+            <p class="total" id="weight-total-v2"></p>
+            <label
+              >Notes below the table <small>optional</small>
+              <textarea
+                name="evalNote"
+                rows="4"
+                placeholder="Assignment notes, remote lab exercises, links. Start lines with - for a bulleted list."
+              ></textarea>
+            </label>
+          </fieldset>
+        </form>
+
+        <form id="form-v3" autocomplete="off" hidden>
+          <fieldset>
+            <legend>About the course</legend>
+            <div class="grid">
+              <label class="full"
+                >Course title
+                <input name="courseTitle" placeholder="Data Management" required
+              /></label>
+              <label
+                >Course no(s)
+                <input name="courseNo" placeholder="CS ZC213" required
+              /></label>
+              <label>Credit units <input name="creditUnits" placeholder="4" /></label>
+              <label>Credit model <input name="creditModel" /></label>
+              <label class="full"
+                >Content authors <input name="authors" placeholder="Name"
+              /></label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Learning outcomes</legend>
+            <p class="hint">
+              Say what a student can do, and name the concepts that outcome draws on.
+            </p>
+            <div class="list" data-list="outcomes"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Modules</legend>
+            <p class="hint">
+              A module groups lecture sequences (LS), contact hours (CH) and homework
+              (HW). Each block is one topic: a sentence of what it covers, the concepts
+              in it, and the objective. One concept per line, as Name — what it covers.
+              A link is REQUIRES or RELATED_TO followed by a concept name. A review
+              between modules is its own block: leave the module number blank. Recording
+              titles are an optional note, not the body of the block.
+            </p>
+            <div id="modules-v3"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Evaluation scheme</legend>
+            <div class="list" data-list="evaluation"></div>
+            <p class="total" id="weight-total-v3"></p>
+            <label
+              >Notes below the table <small>optional</small>
+              <textarea
+                name="evalNote"
+                rows="4"
+                placeholder="Assignment notes and links. Start lines with - for a bulleted list."
+              ></textarea>
+            </label>
+          </fieldset>
+        </form>
       </div>
 
       <section class="preview" aria-label="Print preview">
@@ -196,10 +329,10 @@
 
     <dialog id="import-dialog" class="dialog" aria-labelledby="import-title">
       <div class="dialog-head">
-        <h2 id="import-title">Import an existing handout <span class="badge">Beta</span></h2>
+        <h2 id="import-title"><span id="import-heading">Import an existing handout</span> <span class="badge">Beta</span></h2>
         <form method="dialog"><button class="icon" aria-label="Close">✕</button></form>
       </div>
-      <p class="hint">
+      <p class="hint" id="import-lead">
         Have a handout from an earlier semester? A chatbot can move it into this form in
         four steps.
       </p>

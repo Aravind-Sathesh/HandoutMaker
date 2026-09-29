@@ -50,6 +50,11 @@ body {
 }
 .bar h1 { font-size: 16px; font-weight: 600; margin: 0; flex: 1; }
 .bar-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.bar label.format-switch {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0; font-size: 13px; font-weight: 500; white-space: nowrap;
+}
+.bar label.format-switch select { width: auto; margin: 0; padding: 6px 28px 6px 10px; font-size: 13px; }
 
 button, .button {
   font: inherit; font-size: 13px; cursor: pointer;
@@ -134,6 +139,16 @@ textarea { resize: vertical; }
 }
 .card-body > label { grid-column: 1 / -1; }
 .card-body > label.half { grid-column: auto; }
+.card-body > .span-all { grid-column: 1 / -1; }
+.activity {
+  margin-top: 10px; padding: 10px 12px 12px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+}
+.activity-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.activity-label { font-size: 12px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity .grid { margin-top: 8px; }
+.activity .grid label { margin-top: 0; }
+.modules-label { margin: 14px 0 0; font-size: 13px; font-weight: 600; }
 @media (max-width: 560px) { .card-body > label.half { grid-column: 1 / -1; } }
 
 .row-tools { display: flex; gap: 2px; }

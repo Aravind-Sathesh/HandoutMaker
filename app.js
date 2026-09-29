@@ -1,9 +1,18 @@
 // Course handout builder: one state object, a form that edits it, a preview that renders it.
 "use strict";
 
-const STORE = "handout-draft-v1";
-const form = document.getElementById("form");
+const STORE = { v1: "handout-draft-v1", v2: "handout-draft-v2", v3: "handout-draft-v3" };
+const FORMAT_KEY = "handout-format";
+const formV1 = document.getElementById("form");
+const formV2 = document.getElementById("form-v2");
+const formV3 = document.getElementById("form-v3");
 const pages = document.getElementById("pages");
+let format = ["v2", "v3"].includes(localStorage.getItem(FORMAT_KEY)) ? localStorage.getItem(FORMAT_KEY) : "v1";
+
+function activeForm() {
+  if (format === "v3") return formV3;
+  return format === "v2" ? formV2 : formV1;
+}
 
 // Repeatable sections. `inline` rows are a single field labelled by `tag` (T1, R2, …); the
 // rest are collapsible cards titled by `title(item, i)`, with `half` fields sharing a line.
@@ -43,7 +52,59 @@ const LISTS = {
   ] },
 };
 
-function defaults() {
+// Instructional design (v2). Modules are nested and rendered on their own.
+const LISTS_V2 = {
+  outcomes: { inline: true, tag: (i) => `LO${i + 1}`, add: "Add outcome",
+    fields: [{ f: "text", ph: "Identify …" }] },
+  glossary: { add: "Add term", title: (r, i) => {
+    const name = r.type.trim() || `Term ${i + 1}`;
+    return r.proposed.trim() ? `${name} — ${r.proposed.trim()}` : name;
+  }, fields: [
+    { f: "type", label: "Type", ph: "Module", half: true },
+    { f: "legend", label: "Legend", ph: "M", half: true },
+    { f: "description", label: "Description", area: 4 },
+    { f: "proposed", label: "Proposed no.", ph: "11" },
+  ] },
+  workload: { add: "Add row", title: (r, i) => {
+    const label = r.label.trim() || `Row ${i + 1}`;
+    const value = r.value.trim().split("\n")[0];
+    return value ? `${label} — ${value}` : label;
+  }, fields: [
+    { f: "label", label: "Item", ph: "No of instruction modules" },
+    { f: "value", label: "Value", area: 2, ph: "11" },
+  ] },
+  evaluation: { add: "Add component", title: (r, i) => r.name.trim() || r.no.trim() || `Component ${i + 1}`, fields: [
+    { f: "no", label: "No.", ph: "EC-1", half: true },
+    { f: "name", label: "Name", ph: "Mid-Semester Test", half: true },
+    { f: "type", label: "Type", suggest: ["Online", "Closed Book", "Open Book"], half: true },
+    { f: "duration", label: "Duration", ph: "1.5 hours", half: true },
+    { f: "weight", label: "Weightage (%)", type: "number", half: true },
+    { f: "schedule", label: "Day, date, session, time", ph: "To be announced" },
+  ] },
+};
+
+const LISTS_V3 = {
+  outcomes: { add: "Add outcome", title: (r, i) => r.text.trim() || `LO${i + 1}`, fields: [
+    { f: "text", label: "Outcome", area: 2, ph: "Explain how data is stored and retrieved." },
+    { f: "concepts", label: "Concepts it draws on", ph: "Data, Information, Database" },
+  ] },
+  evaluation: { add: "Add component", title: (r, i) => r.name.trim() || r.no.trim() || `Component ${i + 1}`, fields: [
+    { f: "no", label: "No.", ph: "EC-1", half: true },
+    { f: "name", label: "Name", ph: "Mid-Semester Test", half: true },
+    { f: "type", label: "Type", suggest: ["Online", "Closed Book", "Open Book"], half: true },
+    { f: "duration", label: "Duration", ph: "1.5 hours", half: true },
+    { f: "weight", label: "Weightage (%)", type: "number", half: true },
+    { f: "schedule", label: "When", ph: "To be announced", half: true },
+    { f: "examines", label: "Examines", ph: "LO1, LO2" },
+  ] },
+};
+
+function listSpec(key, fmt = format) {
+  if (fmt === "v3") return LISTS_V3[key];
+  return (fmt === "v2" ? LISTS_V2 : LISTS)[key];
+}
+
+function defaultsV1() {
   const now = new Date();
   const y = now.getFullYear();
   const first = now.getMonth() >= 5; // June onwards plans the first semester
@@ -78,55 +139,234 @@ function defaults() {
   };
 }
 
+function defaultsV2() {
+  return {
+    courseTitle: "", courseNo: "", creditUnits: "", creditModel: "", authors: "",
+    outcomes: [{ text: "" }],
+    glossary: [
+      { type: "Module", legend: "M", proposed: "11", description: "Module is a standalone quantum of designed content. A typical course is delivered using a string of modules. M2 means module 2." },
+      { type: "Lecture Sequence", legend: "LS", proposed: "20 (2 per module)", description: "A Lecture sequence will consist of a sequence of topic recordings (average 6 minutes each) interwoven with quiz/questions. The average time for completion of one online LS is 1.5 hours. The total edited video length should not exceed 45 min." },
+      { type: "Contact hour", legend: "CH", proposed: "20 (2 per module; 1 per LS)", description: "Each CH (one hour long), facilitated by the course instructor, should be designed in a modular way for effective flow & feedback (in form of student work); should focus on application, analysis & evaluation" },
+      { type: "Homework", legend: "HW", proposed: "10 (1 per module)", description: "Homework sheets; Contact hours plan will provide the model for development of homeworks sheets; the actual conduct of the contact hour will provide a model approach to the student for solving homework assignments" },
+    ],
+    workload: [
+      { label: "No of instruction modules", value: "11" },
+      { label: "No of lecture sequences per module", value: "2" },
+      { label: "Self Study time per lecture sequence", value: "1.5 hours" },
+      { label: "Total number of lecture sequences", value: "20" },
+      { label: "Self Study time on lecture sequences", value: "20 hours (3 hours per module)" },
+      { label: "Total number of instruction contact hours", value: "20" },
+      { label: "Contact hour - Introduction to course", value: "1" },
+      { label: "Contact hour - Closing the course", value: "1" },
+      { label: "Total number of contact hours", value: "22" },
+      { label: "Total number of Homework assignments", value: "10 (1 per module)" },
+      { label: "Workload per homework assignment per module", value: "2.5 hours (3 credit)\n5 hours (4 credit)\n7.5 hours (5 credit)" },
+    ],
+    modules: [blankModule()],
+    evaluation: [
+      { no: "EC-1", name: "Assignment I", type: "Online", duration: "", weight: 10, schedule: "To be announced" },
+      { no: "", name: "Assignment II", type: "Online", duration: "", weight: 10, schedule: "" },
+      { no: "EC-2", name: "Mid-Semester Test", type: "Closed Book", duration: "1.5 hours", weight: 30, schedule: "" },
+      { no: "EC-3", name: "Comprehensive Exam", type: "Open Book", duration: "3 hours", weight: 50, schedule: "" },
+    ],
+    evalNote: "",
+  };
+}
+
+function defaultsV3() {
+  return {
+    courseTitle: "", courseNo: "", creditUnits: "", creditModel: "", authors: "",
+    outcomes: [{ text: "", concepts: "" }],
+    modules: [blankPlanModule()],
+    evaluation: [
+      { no: "EC-1", name: "Assignment", type: "Online", duration: "", weight: 20, schedule: "To be announced", examines: "" },
+      { no: "EC-2", name: "Mid-Semester Test", type: "Closed Book", duration: "1.5 hours", weight: 30, schedule: "", examines: "" },
+      { no: "EC-3", name: "Comprehensive Exam", type: "Open Book", duration: "3 hours", weight: 50, schedule: "", examines: "" },
+    ],
+    evalNote: "",
+  };
+}
+
+function defaults() {
+  if (format === "v3") return defaultsV3();
+  return format === "v2" ? defaultsV2() : defaultsV1();
+}
+
+function blankBlock() {
+  return { kind: "LS", code: "", topic: "", contains: "", conceptsText: "", objective: "", reading: "", practice: "", recordings: "", linksText: "" };
+}
+function blankPlanModule(no = "M1") {
+  return { no, title: "", blocks: [blankBlock()] };
+}
+function canonKind(value) {
+  const s = String(value || "").trim().toLowerCase();
+  if (s === "ch" || s.startsWith("contact")) return "CH";
+  if (s === "hw" || s.startsWith("home")) return "HW";
+  if (s === "review") return "Review";
+  if (!s || s === "ls" || s.startsWith("lect")) return "LS";
+  return String(value).trim();
+}
+
+function blankActivity() {
+  return { code: "", title: "", details: "", remark: "" };
+}
+function blankModule(no = "M1") {
+  return { no, title: "", activities: [blankActivity()] };
+}
+function nextModuleNo(modules) {
+  let n = 0;
+  for (const m of modules) {
+    const x = /^M?\s*(\d+)/i.exec(m.no.trim());
+    if (x) n = Math.max(n, +x[1]);
+  }
+  return `M${n + 1}`;
+}
+function moduleTitle(m, i) {
+  if (m.title.trim()) return m.title.trim();
+  if (m.no.trim()) return `Module ${m.no.trim()}`;
+  return `Block ${i + 1}`;
+}
+function activityLabel(a, i) {
+  if (a.code.trim() && a.title.trim()) return `${a.code.trim()} — ${a.title.trim()}`;
+  return a.code.trim() || a.title.trim() || `Activity ${i + 1}`;
+}
+
 let state = load() || defaults();
 
-function load() {
+function load(fmt = format) {
   try {
-    const raw = localStorage.getItem(STORE);
-    return raw ? normalize(JSON.parse(raw)) : null;
+    const raw = localStorage.getItem(STORE[fmt]);
+    return raw ? normalize(JSON.parse(raw), [], fmt) : null;
   } catch { return null; }
 }
 // Bring a draft into the shape the form expects: a saved draft, or JSON a chatbot wrote.
 // Whatever had to be changed or dropped is described in `notes`.
-function normalize(data, notes = []) {
+function formatOf(data) {
+  const f = String((data && data.format) || "").toLowerCase();
+  return f === "v2" || f === "v3" ? f : "v1";
+}
+
+function normalize(data, notes = [], fmt = format) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Expected a JSON object with the handout's fields.");
-  const base = defaults();
+  const body = { ...data };
+  delete body.format;
+  const base = fmt === "v3" ? defaultsV3() : fmt === "v2" ? defaultsV2() : defaultsV1();
   const out = {};
   for (const [k, def] of Object.entries(base)) {
-    const v = data[k];
-    if (LISTS[k]) out[k] = v == null ? [] : normalizeList(k, v, notes);
+    const v = body[k];
+    if (k === "modules") out[k] = v == null ? base.modules : (fmt === "v3" ? normalizePlan(v, notes) : normalizeModules(v, notes));
+    else if (listSpec(k, fmt)) out[k] = v == null ? (fmt === "v1" ? [] : base[k]) : normalizeList(k, v, notes, fmt);
     else if (v == null) out[k] = def;
     else if (typeof def === "boolean") out[k] = v === true || v === "true";
     else out[k] = String(v);
   }
-  if (data.labEnabled == null && out.experiments.length) out.labEnabled = true;
-  for (const [k, allowed] of Object.entries(choices())) {
-    if (!allowed.includes(out[k])) {
-      notes.push(`"${out[k]}" is not a ${k === "planUnit" ? "plan numbering" : k} option, so "${base[k]}" was kept.`);
-      out[k] = base[k];
+  if (fmt === "v1" && body.labEnabled == null && out.experiments.length) out.labEnabled = true;
+  if (fmt === "v1") {
+    for (const [k, allowed] of Object.entries(choices())) {
+      if (!allowed.includes(out[k])) {
+        notes.push(`"${out[k]}" is not a ${k === "planUnit" ? "plan numbering" : k} option, so "${base[k]}" was kept.`);
+        out[k] = base[k];
+      }
+    }
+    if (out.date) {
+      const date = parseDate(out.date);
+      if (!date) notes.push(`The date "${out.date}" is not in DD/MM/YYYY form and was left blank.`);
+      out.date = date;
     }
   }
-  if (out.date) {
-    const date = parseDate(out.date);
-    if (!date) notes.push(`The date "${out.date}" is not in DD/MM/YYYY form and was left blank.`);
-    out.date = date;
-  }
-  const unknown = Object.keys(data).filter((k) => !(k in base));
+  const unknown = Object.keys(body).filter((k) => !(k in base));
   if (unknown.length) notes.push(`Ignored fields the form does not have: ${unknown.join(", ")}.`);
   return out;
 }
 
+function normalizeModules(value, notes) {
+  if (!Array.isArray(value)) {
+    notes.push(`"modules" should be a list and was ignored.`);
+    return [];
+  }
+  const lines = (v) => (Array.isArray(v) ? v.map((x) => String(x ?? "").trim()).filter(Boolean).join("\n") : String(v ?? "").trim());
+  return value
+    .map((item, i) => {
+      if (item === null || typeof item !== "object" || Array.isArray(item)) item = { title: String(item ?? "") };
+      let activities = item.activities;
+      if (activities == null) activities = [];
+      else if (!Array.isArray(activities)) {
+        notes.push(`Activities in module ${i + 1} should be a list and were ignored.`);
+        activities = [];
+      }
+      return {
+        no: String(item.no ?? "").trim(),
+        title: String(item.title ?? "").trim(),
+        activities: activities
+          .map((a) => {
+            if (a === null || typeof a !== "object" || Array.isArray(a)) a = { details: a };
+            return {
+              code: String(a.code ?? "").trim(),
+              title: String(a.title ?? "").trim(),
+              details: lines(a.details ?? a.items),
+              remark: lines(a.remark ?? a.note),
+            };
+          })
+          .filter((a) => a.code || a.title || a.details || a.remark),
+      };
+    })
+    .filter((m) => m.title || m.activities.length);
+}
+
+function normalizePlan(value, notes) {
+  if (!Array.isArray(value)) {
+    notes.push(`"modules" should be a list and was ignored.`);
+    return [];
+  }
+  const text = (v) => String(v ?? "").trim();
+  return value.map((item, i) => {
+    if (item === null || typeof item !== "object" || Array.isArray(item)) item = { title: String(item ?? "") };
+    let blocks = item.blocks ?? item.activities;
+    if (blocks == null) blocks = [];
+    else if (!Array.isArray(blocks)) {
+      notes.push(`Blocks in module ${i + 1} should be a list and were ignored.`);
+      blocks = [];
+    }
+    return {
+      no: text(item.no),
+      title: text(item.title),
+      blocks: blocks.map((b) => {
+        if (b === null || typeof b !== "object" || Array.isArray(b)) b = { topic: b };
+        return {
+          kind: canonKind(b.kind),
+          code: text(b.code),
+          topic: text(b.topic || b.title),
+          contains: text(b.contains),
+          conceptsText: conceptsToText(b.concepts ?? b.conceptsText),
+          objective: text(b.objective),
+          reading: text(b.reading || b.chapter),
+          practice: text(b.practice),
+          recordings: text(b.recordings),
+          linksText: linksToText(b.links ?? b.linksText),
+        };
+      }).filter(blockFilled),
+    };
+  }).filter((m) => m.title || m.blocks.length);
+}
+
 // A list is rows of objects; a single-field list may also be plain strings, as the import
 // prompt asks for. Empty rows are dropped.
-function normalizeList(key, value, notes) {
-  const fields = LISTS[key].fields.map((fd) => fd.f);
+function normalizeList(key, value, notes, fmt = format) {
+  const fields = listSpec(key, fmt).fields.map((fd) => fd.f);
   if (!Array.isArray(value)) {
     notes.push(`"${key}" should be a list and was ignored.`);
     return [];
   }
   return value
     .map((item) => {
-      if (item === null || typeof item !== "object") item = { [fields[0]]: item };
+      if (item === null || typeof item !== "object" || Array.isArray(item)) item = { [fields[0]]: item };
+      else item = { ...item };
+      if (key === "glossary" && item.proposed == null && item.proposedNo != null) item.proposed = item.proposedNo;
+      if (key === "evaluation" && fmt === "v2") {
+        if (item.name == null && item.component != null) item.name = item.component;
+        if (item.type == null && item.nature != null) item.type = item.nature;
+        if (item.no == null && item.number != null) item.no = item.number;
+      }
       // A list of names given as an array becomes one comma-separated string.
       const text = (v) => (Array.isArray(v) ? v.join(", ") : String(v ?? "")).trim();
       return Object.fromEntries(fields.map((f) => [f, f === "weight" ? toWeight(item[f], notes) : text(item[f])]));
@@ -163,15 +403,43 @@ function fromInputDate(value) {
 
 // Allowed values of each dropdown, as the form defines them.
 function choices() {
-  return Object.fromEntries([...form.querySelectorAll("select")].map((sel) => [sel.name, [...sel.options].map((o) => o.value)]));
+  return Object.fromEntries([...formV1.querySelectorAll("select")].map((sel) => [sel.name, [...sel.options].map((o) => o.value)]));
+}
+function snapshot() {
+  if (format === "v3") {
+    return {
+      format,
+      ...state,
+      modules: state.modules.filter(planModuleHasBody).map((m) => ({
+        no: m.no,
+        title: m.title,
+        blocks: m.blocks.filter(blockFilled).map((b) => ({
+          kind: b.kind, code: b.code, topic: b.topic, contains: b.contains,
+          concepts: parseConcepts(b.conceptsText),
+          objective: b.objective, reading: b.reading, practice: b.practice, recordings: b.recordings,
+          links: parseLinks(b.linksText),
+        })),
+      })).filter((m) => m.title.trim() || m.blocks.length),
+    };
+  }
+  if (format !== "v2") return { format, ...state };
+  return {
+    format,
+    ...state,
+    modules: state.modules.filter((m) => m.title.trim() || m.activities.some(activityFilled)),
+  };
 }
 function persist() {
-  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* private mode: draft stays in memory */ }
+  try {
+    localStorage.setItem(STORE[format], JSON.stringify(snapshot()));
+    localStorage.setItem(FORMAT_KEY, format);
+  } catch { /* private mode: draft stays in memory */ }
 }
 
 // ---------- form ----------
 
 function fillForm() {
+  const form = activeForm();
   for (const input of form.elements) {
     if (!input.name || !(input.name in state)) continue;
     if (input.type === "checkbox") input.checked = !!state[input.name];
@@ -179,13 +447,20 @@ function fillForm() {
     else input.value = state[input.name] ?? "";
   }
   for (const box of form.querySelectorAll("[data-list]")) renderList(box.dataset.list);
-  document.getElementById("lab-fields").hidden = !state.labEnabled;
-  syncSelects();
+  if (format === "v1") document.getElementById("lab-fields").hidden = !state.labEnabled;
+  else if (format === "v3") {
+    if (!state.modules.length) state.modules.push(blankPlanModule());
+    renderPlan();
+  } else {
+    if (!state.modules.length) state.modules.push(blankModule());
+    renderModules();
+  }
+  syncSelects(form);
 }
 
 function renderList(key) {
-  const spec = LISTS[key];
-  const box = form.querySelector(`[data-list="${key}"]`);
+  const spec = listSpec(key);
+  const box = activeForm().querySelector(`[data-list="${key}"]`);
   box.replaceChildren();
   state[key].forEach((item, i) => {
     const tools = el("div", { class: "row-tools" });
@@ -232,11 +507,209 @@ function renderList(key) {
 const collapsed = new WeakSet();
 
 // Card titles follow what is typed into them.
-function refreshTitles(key) {
-  const spec = LISTS[key];
+function refreshTitles(key, form = activeForm()) {
+  const spec = listSpec(key);
   form.querySelectorAll(`[data-act="toggle"][data-list="${key}"] .card-title`).forEach((t, i) => {
     t.textContent = spec.title(state[key][i], i);
   });
+}
+
+function refreshModuleChrome(mi) {
+  const mod = state.modules[mi];
+  const title = formV2.querySelector(`[data-act="toggle-module"][data-mod="${mi}"] .card-title`);
+  if (title) title.textContent = moduleTitle(mod, mi);
+  mod.activities.forEach((actRow, j) => {
+    const label = formV2.querySelector(`.activity-label[data-mod="${mi}"][data-ai="${j}"]`);
+    if (label) label.textContent = activityLabel(actRow, j);
+  });
+}
+
+function field(tag, attrs, value) {
+  const input = el(tag, attrs);
+  input.value = value ?? "";
+  return input;
+}
+
+function activityCard(actRow, mi, j) {
+  const btn = (act, glyph, title) => el("button", {
+    type: "button", "data-act": act, "data-mod": mi, "data-ai": j, title, "aria-label": title,
+  }, glyph);
+  const tools = el("div", { class: "row-tools" });
+  tools.append(btn("up-activity", "▲", "Move up"), btn("down-activity", "▼", "Move down"), btn("del-activity", "✕", "Remove"));
+  const block = el("div", { class: "activity" });
+  block.append(
+    el("div", { class: "activity-head" },
+      el("span", { class: "activity-label", "data-mod": mi, "data-ai": j }, activityLabel(actRow, j)),
+      tools),
+    el("div", { class: "grid" },
+      el("label", {}, "Code", field("input", { "data-mod": mi, "data-ai": j, "data-f": "code", placeholder: "LS1.1", "aria-label": `Activity code ${j + 1}` }, actRow.code)),
+      el("label", {}, "Title", field("input", { "data-mod": mi, "data-ai": j, "data-f": "title", placeholder: "Title", "aria-label": `Activity title ${j + 1}` }, actRow.title))),
+    el("label", {}, "Details", field("textarea", { "data-mod": mi, "data-ai": j, "data-f": "details", rows: 4, placeholder: "One video, quiz, agenda line or exercise per line", "aria-label": `Activity details ${j + 1}` }, actRow.details)),
+    el("label", {}, "Remark", field("textarea", { "data-mod": mi, "data-ai": j, "data-f": "remark", rows: 2, placeholder: "Description, optional", "aria-label": `Activity remark ${j + 1}` }, actRow.remark)),
+  );
+  return block;
+}
+
+function renderModules() {
+  const box = document.getElementById("modules");
+  box.replaceChildren();
+  state.modules.forEach((mod, i) => {
+    const tools = el("div", { class: "row-tools" });
+    const btn = (act, glyph, title) => el("button", {
+      type: "button", "data-act": act, "data-mod": i, title, "aria-label": title,
+    }, glyph);
+    tools.append(btn("up-module", "▲", "Move up"), btn("down-module", "▼", "Move down"), btn("del-module", "✕", "Remove"));
+    const open = !collapsed.has(mod);
+    const id = `card-module-${i}`;
+    const body = el("div", { class: "card-body", id });
+    body.hidden = !open;
+    const activities = el("div", { class: "span-all" });
+    activities.append(el("p", { class: "modules-label" }, "Activities"));
+    mod.activities.forEach((actRow, j) => activities.append(activityCard(actRow, i, j)));
+    activities.append(el("button", { type: "button", class: "add", "data-act": "add-activity", "data-mod": i }, "+ Add activity"));
+    body.append(
+      el("label", { class: "half" }, "Module no.", field("input", { "data-mod": i, "data-f": "no", placeholder: "M1", "aria-label": `Module number ${i + 1}` }, mod.no)),
+      el("label", { class: "half" }, "Title", field("input", { "data-mod": i, "data-f": "title", placeholder: "Introduction to …", "aria-label": `Module title ${i + 1}` }, mod.title)),
+      activities,
+    );
+    const row = el("div", { class: "card" });
+    row.append(el("div", { class: "card-head" },
+      el("button", { type: "button", class: "card-toggle", "data-act": "toggle-module", "data-mod": i, "aria-expanded": String(open), "aria-controls": id },
+        el("span", { class: "card-title" }, moduleTitle(mod, i))),
+      tools), body);
+    box.append(row);
+  });
+  box.append(el("button", { type: "button", class: "add", "data-act": "add-module" }, "+ Add module"));
+}
+
+function onModuleClick(b) {
+  const act = b.dataset.act;
+  const mi = +b.dataset.mod;
+  const ai = +b.dataset.ai;
+  const modules = state.modules;
+  if (act === "toggle-module") {
+    const open = b.getAttribute("aria-expanded") !== "true";
+    b.setAttribute("aria-expanded", String(open));
+    document.getElementById(b.getAttribute("aria-controls")).hidden = !open;
+    if (open) collapsed.delete(modules[mi]); else collapsed.add(modules[mi]);
+    return;
+  }
+  if (act === "add-module") modules.push(blankModule(nextModuleNo(modules)));
+  else if (act === "del-module") modules.splice(mi, 1);
+  else if (act === "up-module" || act === "down-module") {
+    const j = act === "up-module" ? mi - 1 : mi + 1;
+    if (j < 0 || j >= modules.length) return;
+    [modules[mi], modules[j]] = [modules[j], modules[mi]];
+  } else if (act === "add-activity") modules[mi].activities.push(blankActivity());
+  else if (act === "del-activity") modules[mi].activities.splice(ai, 1);
+  else if (act === "up-activity" || act === "down-activity") {
+    const arr = modules[mi].activities;
+    const j = act === "up-activity" ? ai - 1 : ai + 1;
+    if (j < 0 || j >= arr.length) return;
+    [arr[ai], arr[j]] = [arr[j], arr[ai]];
+  } else return;
+  renderModules();
+  update();
+  if (act === "add-module") formV2.querySelector(`[data-mod="${modules.length - 1}"][data-f="title"]:not([data-ai])`)?.focus();
+  if (act === "add-activity") formV2.querySelector(`[data-mod="${mi}"][data-ai="${modules[mi].activities.length - 1}"][data-f="code"]`)?.focus();
+}
+
+function blockLabel(b, i) {
+  const code = [b.kind, b.code].filter((x) => String(x || "").trim()).join(" ");
+  if (code && b.topic.trim()) return `${code} — ${b.topic.trim()}`;
+  return code || b.topic.trim() || `Block ${i + 1}`;
+}
+
+function planCard(b, mi, j) {
+  const btn = (act, glyph, title) => el("button", {
+    type: "button", "data-act": act, "data-mod": mi, "data-ai": j, title, "aria-label": title,
+  }, glyph);
+  const tools = el("div", { class: "row-tools" });
+  tools.append(btn("up-activity", "▲", "Move up"), btn("down-activity", "▼", "Move down"), btn("del-activity", "✕", "Remove"));
+  const at = { "data-mod": mi, "data-ai": j };
+  const block = el("div", { class: "activity" });
+  block.append(
+    el("div", { class: "activity-head" },
+      el("span", { class: "activity-label", "data-mod": mi, "data-ai": j }, blockLabel(b, j)),
+      tools),
+    el("div", { class: "grid" },
+      el("label", {}, "Kind", field("input", { ...at, "data-f": "kind", "data-suggest": "LS|CH|HW|Review", placeholder: "LS", "aria-label": `Block kind ${j + 1}` }, b.kind)),
+      el("label", {}, "Code", field("input", { ...at, "data-f": "code", placeholder: "LS1.1", "aria-label": `Block code ${j + 1}` }, b.code))),
+    el("div", { class: "grid" },
+      el("label", {}, "Topic", field("input", { ...at, "data-f": "topic", placeholder: "What a database is", "aria-label": `Topic ${j + 1}` }, b.topic)),
+      el("label", {}, "Reading", field("input", { ...at, "data-f": "reading", placeholder: "T1: Ch. 1", "aria-label": `Reading ${j + 1}` }, b.reading))),
+    el("label", {}, "What this block covers", field("textarea", { ...at, "data-f": "contains", rows: 2, placeholder: "One or two sentences, from this block only.", "aria-label": `Coverage ${j + 1}` }, b.contains)),
+    el("label", {}, "Concepts", field("textarea", { ...at, "data-f": "conceptsText", rows: 3, placeholder: "Name — what it covers, one per line", "aria-label": `Concepts ${j + 1}` }, b.conceptsText)),
+    el("label", {}, "Objective", field("textarea", { ...at, "data-f": "objective", rows: 2, placeholder: "What the student can do with these concepts.", "aria-label": `Objective ${j + 1}` }, b.objective)),
+    el("label", {}, "Contact hour or homework", field("textarea", { ...at, "data-f": "practice", rows: 2, placeholder: "Problems, or the homework sheet. Not a retelling of the recordings.", "aria-label": `Practice ${j + 1}` }, b.practice)),
+    el("label", {}, "Recordings", field("input", { ...at, "data-f": "recordings", placeholder: "Optional note, not the body of the block", "aria-label": `Recordings ${j + 1}` }, b.recordings)),
+    el("label", {}, "Links", field("textarea", { ...at, "data-f": "linksText", rows: 2, placeholder: "REQUIRES Earlier concept\nRELATED_TO A peer concept", "aria-label": `Links ${j + 1}` }, b.linksText)),
+  );
+  return block;
+}
+
+function renderPlan() {
+  const box = document.getElementById("modules-v3");
+  box.replaceChildren();
+  state.modules.forEach((mod, i) => {
+    const tools = el("div", { class: "row-tools" });
+    const btn = (act, glyph, title) => el("button", {
+      type: "button", "data-act": act, "data-mod": i, title, "aria-label": title,
+    }, glyph);
+    tools.append(btn("up-module", "▲", "Move up"), btn("down-module", "▼", "Move down"), btn("del-module", "✕", "Remove"));
+    const open = !collapsed.has(mod);
+    const id = `plan-module-${i}`;
+    const body = el("div", { class: "card-body", id });
+    body.hidden = !open;
+    const blocks = el("div", { class: "span-all" });
+    blocks.append(el("p", { class: "modules-label" }, "Blocks"));
+    mod.blocks.forEach((b, j) => blocks.append(planCard(b, i, j)));
+    blocks.append(el("button", { type: "button", class: "add", "data-act": "add-activity", "data-mod": i }, "+ Add block"));
+    body.append(
+      el("label", { class: "half" }, "Module no.", field("input", { "data-mod": i, "data-f": "no", placeholder: "M1", "aria-label": `Module number ${i + 1}` }, mod.no)),
+      el("label", { class: "half" }, "Title", field("input", { "data-mod": i, "data-f": "title", placeholder: "Introduction to data", "aria-label": `Module title ${i + 1}` }, mod.title)),
+      blocks,
+    );
+    const row = el("div", { class: "card" });
+    row.append(el("div", { class: "card-head" },
+      el("button", { type: "button", class: "card-toggle", "data-act": "toggle-module", "data-mod": i, "aria-expanded": String(open), "aria-controls": id },
+        el("span", { class: "card-title" }, moduleTitle(mod, i))),
+      tools), body);
+    box.append(row);
+  });
+  box.append(el("button", { type: "button", class: "add", "data-act": "add-module" }, "+ Add module"));
+}
+
+function onPlanClick(b) {
+  const act = b.dataset.act;
+  const mi = +b.dataset.mod;
+  const ai = +b.dataset.ai;
+  const modules = state.modules;
+  if (act === "toggle-module") {
+    const open = b.getAttribute("aria-expanded") !== "true";
+    b.setAttribute("aria-expanded", String(open));
+    document.getElementById(b.getAttribute("aria-controls")).hidden = !open;
+    if (open) collapsed.delete(modules[mi]); else collapsed.add(modules[mi]);
+    return;
+  }
+  if (act === "add-module") modules.push(blankPlanModule(nextModuleNo(modules)));
+  else if (act === "del-module") modules.splice(mi, 1);
+  else if (act === "up-module" || act === "down-module") {
+    const j = act === "up-module" ? mi - 1 : mi + 1;
+    if (j < 0 || j >= modules.length) return;
+    [modules[mi], modules[j]] = [modules[j], modules[mi]];
+  } else if (act === "add-activity") modules[mi].blocks.push(blankBlock());
+  else if (act === "del-activity") modules[mi].blocks.splice(ai, 1);
+  else if (act === "up-activity" || act === "down-activity") {
+    const arr = modules[mi].blocks;
+    const j = act === "up-activity" ? ai - 1 : ai + 1;
+    if (j < 0 || j >= arr.length) return;
+    [arr[ai], arr[j]] = [arr[j], arr[ai]];
+  } else return;
+  renderPlan();
+  update();
+  if (act === "add-module") formV3.querySelector(`#modules-v3 [data-mod="${modules.length - 1}"][data-f="title"]:not([data-ai])`)?.focus();
+  if (act === "add-activity") formV3.querySelector(`#modules-v3 [data-mod="${mi}"][data-ai="${modules[mi].blocks.length - 1}"][data-f="topic"]`)?.focus();
 }
 
 function el(tag, attrs, ...children) {
@@ -246,23 +719,45 @@ function el(tag, attrs, ...children) {
   return node;
 }
 
-form.addEventListener("input", (e) => {
+function onFormInput(e) {
   const t = e.target;
-  if (t.dataset.f) {
+  if (t.dataset.mod != null && t.dataset.f && !t.dataset.list) {
+    const mod = state.modules[+t.dataset.mod];
+    if (format === "v3") {
+      if (t.dataset.ai != null) mod.blocks[+t.dataset.ai][t.dataset.f] = t.dataset.f === "kind" ? canonKind(t.value) : t.value;
+      else mod[t.dataset.f] = t.value;
+      const label = formV3.querySelector(`#modules-v3 .activity-label[data-mod="${t.dataset.mod}"][data-ai="${t.dataset.ai}"]`);
+      if (t.dataset.ai != null && label) label.textContent = blockLabel(mod.blocks[+t.dataset.ai], +t.dataset.ai);
+      const title = formV3.querySelector(`#modules-v3 [data-act="toggle-module"][data-mod="${t.dataset.mod}"] .card-title`);
+      if (title) title.textContent = moduleTitle(mod, +t.dataset.mod);
+    } else if (t.dataset.ai != null) {
+      mod.activities[+t.dataset.ai][t.dataset.f] = t.value;
+      refreshModuleChrome(+t.dataset.mod);
+    } else {
+      mod[t.dataset.f] = t.value;
+      refreshModuleChrome(+t.dataset.mod);
+    }
+  } else if (t.dataset.f) {
     const v = t.type === "number" ? (t.value === "" ? "" : Number(t.value)) : t.value;
     state[t.dataset.list][+t.dataset.i][t.dataset.f] = v;
-    if (LISTS[t.dataset.list].title) refreshTitles(t.dataset.list);
-  } else if (t.name) {
+    if (listSpec(t.dataset.list).title) refreshTitles(t.dataset.list, e.currentTarget);
+  } else if (t.name && t.name in state) {
     state[t.name] = t.type === "checkbox" ? t.checked : t.type === "date" ? fromInputDate(t.value) : t.value;
-    if (t.name === "planUnit") refreshTitles("plan");
+    if (t.name === "planUnit") refreshTitles("plan", e.currentTarget);
     if (t.name === "labEnabled") document.getElementById("lab-fields").hidden = !t.checked;
   }
   update();
-});
+}
 
-form.addEventListener("click", (e) => {
+function onFormClick(e) {
+  const form = e.currentTarget;
   const b = e.target.closest("button[data-act]");
   if (!b) return;
+  if (/-module$|-activity$/.test(b.dataset.act)) {
+    if (format === "v3") onPlanClick(b);
+    else onModuleClick(b);
+    return;
+  }
   const key = b.dataset.list, i = +b.dataset.i, arr = state[key];
   if (b.dataset.act === "toggle") {
     const open = b.getAttribute("aria-expanded") !== "true";
@@ -272,7 +767,7 @@ form.addEventListener("click", (e) => {
     return;
   }
   if (b.dataset.act === "add") {
-    const blank = Object.fromEntries(LISTS[key].fields.map((fd) => [fd.f, ""]));
+    const blank = Object.fromEntries(listSpec(key).fields.map((fd) => [fd.f, ""]));
     if (key === "plan") blank.lectures = nextLectures(arr);
     arr.push(blank);
   } else if (b.dataset.act === "del") arr.splice(i, 1);
@@ -283,8 +778,8 @@ form.addEventListener("click", (e) => {
   }
   renderList(key);
   update();
-  if (b.dataset.act === "add") [...form.querySelectorAll(`[data-list="${key}"][data-f]`)].at(-LISTS[key].fields.length)?.focus();
-});
+  if (b.dataset.act === "add") [...form.querySelectorAll(`[data-list="${key}"][data-f]`)].at(-listSpec(key).fields.length)?.focus();
+}
 
 // Suggest the range after the last row: "7-9" → "10-".
 function nextLectures(plan) {
@@ -300,12 +795,15 @@ function parseRange(s) {
 
 function issues(s) {
   const list = [];
-  const required = { courseNo: "Course No.", courseTitle: "Course Title", ic: "Instructor-in-charge", scope: "Scope", year: "Academic year" };
+  const required = format === "v1"
+    ? { courseNo: "Course No.", courseTitle: "Course Title", ic: "Instructor-in-charge", scope: "Scope", year: "Academic year" }
+    : { courseNo: "Course No(s)", courseTitle: "Course Title" };
   const missing = Object.entries(required).filter(([k]) => !String(s[k]).trim()).map(([, v]) => v);
   if (missing.length) list.push(`Still to fill: ${missing.join(", ")}.`);
 
   const total = s.evaluation.reduce((a, r) => a + (Number(r.weight) || 0), 0);
   if (total !== 100) list.push(`Evaluation weightage adds up to ${total}%, not 100%.`);
+  if (format !== "v1") return list;
 
   let prev = null;
   s.plan.forEach((r, i) => {
@@ -331,7 +829,7 @@ function refreshPreview() {
     while (dirty) {
       dirty = false;
       try {
-        const n = await paginate(render(state), pages);
+        const n = await paginate(format === "v3" ? renderV3(state) : format === "v2" ? renderV2(state) : render(state), pages);
         document.getElementById("page-count").textContent = `${n} page${n === 1 ? "" : "s"}`;
       } catch (err) {
         console.error(err);
@@ -362,16 +860,50 @@ function update() {
   const found = issues(state);
   document.getElementById("issues").innerHTML = found.map((t) => `<li>${esc(t)}</li>`).join("");
   const total = state.evaluation.reduce((a, r) => a + (Number(r.weight) || 0), 0);
-  const tEl = document.getElementById("weight-total");
+  const tEl = document.getElementById(format === "v3" ? "weight-total-v3" : format === "v2" ? "weight-total-v2" : "weight-total");
   tEl.textContent = `Total weightage: ${total}%`;
   tEl.className = `total ${total === 100 ? "ok" : "bad"}`;
   persist();
 }
 
+function showFormat() {
+  document.getElementById("format").value = format;
+  formV1.hidden = format !== "v1";
+  formV2.hidden = format !== "v2";
+  formV3.hidden = format !== "v3";
+}
+
+function setFormat(next) {
+  if (next !== "v1" && next !== "v2" && next !== "v3") return;
+  if (next === format) return;
+  persist();
+  format = next;
+  state = load(format) || defaults();
+  showFormat();
+  fillForm();
+  update();
+}
+
+function adopt(data, notes = []) {
+  const next = formatOf(data);
+  const parsed = normalize(data, notes, next);
+  if (next !== format) {
+    persist();
+    format = next;
+    showFormat();
+  }
+  state = parsed;
+  fillForm();
+  update();
+}
+
 // ---------- toolbar ----------
 
+document.getElementById("format").addEventListener("change", (e) => setFormat(e.target.value));
+
 document.getElementById("new").addEventListener("click", () => {
-  if (!confirm("Start a new handout? The current draft will be cleared (save it first if you need it).")) return;
+  const noun = format === "v3" ? "course plan" : format === "v2" ? "instructional design" : "handout";
+  if (!confirm(`Start a new ${noun}? The current draft will be cleared (save it first if you need it).`)) return;
   state = defaults();
   fillForm();
   update();
@@ -384,16 +916,14 @@ function downloadJson(name, data) {
   URL.revokeObjectURL(a.href);
 }
 
-document.getElementById("save").addEventListener("click", () => downloadJson(`${fileBase()}.json`, state));
+document.getElementById("save").addEventListener("click", () => downloadJson(`${fileBase()}.json`, snapshot()));
 
 document.getElementById("open").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   e.target.value = "";
   if (!file) return;
   try {
-    state = normalize(JSON.parse(await file.text()));
-    fillForm();
-    update();
+    adopt(JSON.parse(await file.text()));
   } catch (err) {
     alert(`Could not open ${file.name}: ${err.message}`);
   }
@@ -402,13 +932,13 @@ document.getElementById("open").addEventListener("change", async (e) => {
 document.getElementById("print").addEventListener("click", async () => {
   await (timer ? refreshPreview() : running); // print the current text, not the last render
   const title = document.title;
-  document.title = `${fileBase()} Handout`; // browsers use this as the PDF file name
+  document.title = `${fileBase()} ${format === "v3" ? "Course plan" : format === "v2" ? "Instructional design" : "Handout"}`; // browsers use this as the PDF file name
   window.print();
   document.title = title;
 });
 
 function fileBase() {
-  return (state.courseNo || "handout").replace(/[^\w-]+/g, "_");
+  return (state.courseNo || (format === "v3" ? "course-plan" : format === "v2" ? "instructional-design" : "handout")).replace(/[^\w-]+/g, "_");
 }
 
 // ---------- import from an existing handout ----------
@@ -419,8 +949,18 @@ const importResult = document.getElementById("import-result");
 const importButton = document.getElementById("do-import");
 
 document.getElementById("import").addEventListener("click", () => {
-  document.getElementById("import-prompt").value = importPrompt(choices());
+  const heading = format === "v3" ? "Import a course plan" : format === "v2" ? "Import an instructional design" : "Import an existing handout";
+  const lead = format === "v3"
+    ? "Have a course plan already? A chatbot can move it into this form in four steps."
+    : format === "v2"
+      ? "Have an instructional design already? A chatbot can move it into this form in four steps."
+      : "Have a handout from an earlier semester? A chatbot can move it into this form in four steps.";
+  const prompt = format === "v3" ? importPromptV3() : format === "v2" ? importPromptV2() : importPrompt(choices());
+  document.getElementById("import-heading").textContent = heading;
+  document.getElementById("import-lead").textContent = lead;
+  document.getElementById("import-prompt").value = prompt;
   importJson.value = "";
+  importJson.placeholder = `{ "format": "${format}", "courseNo": "…", "courseTitle": "…", … }`;
   importResult.replaceChildren();
   importButton.textContent = "Import";
   importDialog.showModal();
@@ -438,25 +978,33 @@ document.getElementById("copy-prompt").addEventListener("click", async (e) => {
   setTimeout(() => (e.target.textContent = "Copy prompt"), 2000);
 });
 
-document.getElementById("download-sample").addEventListener("click", () => downloadJson("handout-sample.json", SAMPLE_HANDOUT));
+document.getElementById("download-sample").addEventListener("click", () => {
+  if (format === "v3") downloadJson("plan-sample.json", SAMPLE_PLAN);
+  else if (format === "v2") downloadJson("design-sample.json", SAMPLE_DESIGN);
+  else downloadJson("handout-sample.json", SAMPLE_HANDOUT);
+});
 
 importButton.addEventListener("click", () => {
   if (importButton.textContent === "Done") return importDialog.close();
   const notes = [];
-  let next;
+  let data;
   try {
-    next = normalize(extractJson(importJson.value), notes);
+    data = extractJson(importJson.value);
   } catch (err) {
     importResult.replaceChildren(el("p", { class: "error" }, err.message));
     return;
   }
-  if ((state.courseNo.trim() || state.scope.trim()) && !confirm("Replace what is in the form now with the imported handout?")) return;
-  state = next;
-  fillForm();
-  update();
+  const occupied = format === "v1" ? (state.courseNo.trim() || state.scope.trim()) : (state.courseNo.trim() || state.courseTitle.trim());
+  if (occupied && !confirm("Replace what is in the form now with the imported document?")) return;
+  try {
+    adopt(data, notes);
+  } catch (err) {
+    importResult.replaceChildren(el("p", { class: "error" }, err.message));
+    return;
+  }
   if (!notes.length) return importDialog.close();
   importResult.replaceChildren(
-    el("p", {}, `Imported ${state.courseNo || "the handout"}. A few things needed attention:`),
+    el("p", {}, `Imported ${state.courseNo || "the document"}. A few things needed attention:`),
     el("ul", {}, ...notes.map((n) => el("li", {}, n))));
   importButton.textContent = "Done";
 });
@@ -546,31 +1094,41 @@ function openSelect(button) {
     button.focus();
   });
 }
-for (const select of form.querySelectorAll("select")) {
-  select.hidden = true;
-  // The button comes first so the surrounding <label> labels it, not the hidden select.
-  select.before(el("button", { type: "button", class: "select", "aria-haspopup": "listbox", "aria-expanded": "false" }));
-}
-function syncSelects() {
+function syncSelects(form = activeForm()) {
   for (const b of form.querySelectorAll("button.select")) b.textContent = b.nextElementSibling.value;
 }
-form.addEventListener("click", (e) => {
-  const b = e.target.closest("button.select");
-  if (!b) return;
-  if (anchor === b) closePopup();
-  else openSelect(b);
-});
-form.addEventListener("keydown", (e) => {
-  const b = e.target.closest?.("button.select");
-  if (!b || (anchor === b && popupKeys(e))) return;
-  if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
-    e.preventDefault();
-    openSelect(b);
+function bindForm(form) {
+  form.addEventListener("input", onFormInput);
+  form.addEventListener("click", onFormClick);
+  form.addEventListener("click", (e) => {
+    const b = e.target.closest("button.select");
+    if (!b) return;
+    if (anchor === b) closePopup();
+    else openSelect(b);
+  });
+  form.addEventListener("keydown", (e) => {
+    const b = e.target.closest?.("button.select");
+    if (!b || (anchor === b && popupKeys(e))) return;
+    if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
+      e.preventDefault();
+      openSelect(b);
+    }
+  });
+  // A button fires its click on Space's keyup; the keydown already opened or chose.
+  form.addEventListener("keyup", (e) => { if (e.key === " " && e.target.closest?.("button.select")) e.preventDefault(); });
+  form.addEventListener("focusin", (e) => { if (e.target.dataset?.suggest) suggest(e.target); });
+  form.addEventListener("focusout", (e) => { if (e.target === anchor && e.target.dataset.suggest) closePopup(); });
+  form.addEventListener("input", (e) => { if (e.target.dataset?.suggest && e.isTrusted) suggest(e.target); });
+  form.addEventListener("keydown", (e) => {
+    if (!e.target.dataset?.suggest || popupKeys(e)) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); suggest(e.target); }
+  });
+  for (const select of form.querySelectorAll("select")) {
+    select.hidden = true;
+    // The button comes first so the surrounding <label> labels it, not the hidden select.
+    select.before(el("button", { type: "button", class: "select", "aria-haspopup": "listbox", "aria-expanded": "false" }));
   }
-});
-
-// A button fires its click on Space's keyup; the keydown already opened or chose.
-form.addEventListener("keyup", (e) => { if (e.key === " " && e.target.closest?.("button.select")) e.preventDefault(); });
+}
 
 // Text fields with suggestions
 function suggest(input) {
@@ -582,14 +1140,10 @@ function suggest(input) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-form.addEventListener("focusin", (e) => { if (e.target.dataset?.suggest) suggest(e.target); });
-form.addEventListener("focusout", (e) => { if (e.target === anchor && e.target.dataset.suggest) closePopup(); });
-form.addEventListener("input", (e) => { if (e.target.dataset?.suggest && e.isTrusted) suggest(e.target); });
-form.addEventListener("keydown", (e) => {
-  if (!e.target.dataset?.suggest || popupKeys(e)) return;
-  if (e.key === "ArrowDown") { e.preventDefault(); suggest(e.target); }
-});
-
+bindForm(formV1);
+bindForm(formV2);
+bindForm(formV3);
+showFormat();
 fillForm();
 update();
 refreshPreview();
