@@ -240,6 +240,7 @@ function render(s) {
       <tr><td>Instructor-in-Charge</td><td>:</td><td>${val(s.ic, "Instructor-in-charge")}</td></tr>
       ${people("Instructors", filled(s.instructors).map((x) => x.text))}
       ${filled(s.staff, "names").map((g) => people(g.heading.trim() || "Staff", g.names.split(/[,\n]/).map((n) => n.trim()).filter(Boolean))).join("")}
+      ${s.prereq.trim() ? `<tr><td>Prerequisites</td><td>:</td><td>${cell(s.prereq)}</td></tr>` : ""}
     </table>`);
 
   out.push(h("Scope and Objectives of the Course"), s.scope.trim() ? prose(s.scope) : `<p>${blank("Scope of the course")}</p>`);

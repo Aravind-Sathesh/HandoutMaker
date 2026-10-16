@@ -115,7 +115,7 @@ function defaultsV1() {
     date: fromInputDate(now.toISOString().slice(0, 10)),
     courseNo: "", courseTitle: "", ic: "", instructors: [{ text: "" }],
     staff: [{ heading: "Teaching Assistants", names: "" }],
-    scope: "", description: "",
+    scope: "", description: "", prereq: "",
     objectivesIntro: "At the end of this course, students will be able to:",
     objectives: [{ text: "" }],
     textbooks: [{ text: "" }],
