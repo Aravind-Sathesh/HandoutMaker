@@ -33,6 +33,7 @@ const LISTS = {
     { f: "lectures", label: "Lectures / week", ph: "1-2", half: true },
     { f: "chapter", label: "Chapter / reading", ph: "T1: Ch. 1", half: true },
     { f: "objective", label: "Learning objective", area: 2, ph: "To understand …" },
+    { f: "bloom", label: "Intended Bloom level", suggest: BLOOM, required: true },
     { f: "topics", label: "Topics to be covered", area: 3 },
   ] },
   evaluation: { add: "Add component", title: (r, i) => r.component.trim() || `Component ${i + 1}`, fields: [
@@ -121,7 +122,7 @@ function defaultsV1() {
     textbooks: [{ text: "" }],
     references: [{ text: "" }],
     planUnit: "Lecture No.", chapterHeading: "Chapter in the Text Book", planNote: "",
-    plan: [{ lectures: "1-2", objective: "", topics: "", chapter: "" }],
+    plan: [{ lectures: "1-2", objective: "", bloom: "", topics: "", chapter: "" }],
     evaluation: [
       { component: "Quizzes", duration: "", weight: 10, schedule: "During class hours", nature: "Open Book" },
       { component: "Mid-Semester Test", duration: "90 min", weight: 30, schedule: "As per Institute Timetable", nature: "Closed Book" },
@@ -490,6 +491,7 @@ function renderList(key) {
       if (fd.area) input.rows = fd.area;
       if (fd.flex) input.style.flex = fd.flex;
       if (fd.type) input.type = fd.type;
+      if (fd.required) input.required = true;
       if (fd.suggest) {
         input.dataset.suggest = fd.suggest.join("|");
         for (const [k, v] of Object.entries({ role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false" })) input.setAttribute(k, v);
@@ -812,6 +814,8 @@ function issues(s) {
     if (span[1] < span[0]) list.push(`Plan row ${i + 1}: range ${r.lectures} runs backwards.`);
     else if (prev && span[0] !== prev[1] + 1) list.push(`Plan row ${i + 1}: starts at ${span[0]}, expected ${prev[1] + 1} after the row before.`);
     if (!r.objective.trim() && !r.topics.trim()) list.push(`Plan row ${i + 1}: no objective or topics yet.`);
+    if (!r.bloom.trim()) list.push(`Plan row ${i + 1}: no Bloom level yet.`);
+    else if (bloomRank(r.bloom) < 0) list.push(`Plan row ${i + 1}: "${r.bloom}" is not a Bloom level (${BLOOM.join(", ")}).`);
     prev = span;
   });
   return list;

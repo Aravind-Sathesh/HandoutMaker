@@ -56,6 +56,10 @@ const HANDOUT_CSS = `
 .doc .grid-table td.c { text-align: center; }
 .doc .grid-table tr { break-inside: avoid; }
 .doc .grid-table tfoot td { font-weight: 700; }
+.doc .bloom { position: relative; display: flex; gap: 1pt; margin: 1pt 0 4pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.doc .bloom b { flex: 1; height: 1.5pt; background: #d6d6de; }
+.doc .bloom b.on { background: #2b2f86; }
+.doc .bloom span { position: absolute; left: 0; top: 0; font-size: 1.5pt; line-height: 1; white-space: nowrap; color: transparent; }
 .doc .muted { color: #777; font-style: italic; }
 .doc .sign { text-align: right; margin-top: 36px; break-inside: avoid; }
 .doc .sign b { display: block; text-transform: uppercase; font-size: 10.5pt; }
@@ -214,6 +218,19 @@ function prose(text) {
 }
 const cell = (text) => esc(text).replace(/\n/g, "<br>");
 
+// Bloom's taxonomy, lowest level first. The form suggests these.
+const BLOOM = ["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"];
+const bloomRank = (level) => BLOOM.findIndex((l) => l.toLowerCase() === level.trim().toLowerCase());
+
+// The topic's Bloom level: a thin six-step bar across the top of the cell, filled up to the
+// level. A level outside BLOOM has no rank to show, so it gets no bar. The level is also
+// there as transparent text over the bar: unseen, but in the PDF's text layer for anything
+// that extracts it (Chrome keeps transparent text; hidden or clipped text it drops).
+function bloom(level) {
+  const rank = bloomRank(level);
+  return rank < 0 ? "" : `<span class="bloom">${BLOOM.map((_, i) => `<b${i <= rank ? ' class="on"' : ""}></b>`).join("")}<span>Bloom level: ${BLOOM[rank]}</span></span>`;
+}
+
 // A row of the header block: a label and its names, comma-separated on one line.
 const people = (label, names) =>
   names.length ? `<tr><td>${esc(label)}</td><td>:</td><td>${names.map(esc).join(", ")}</td></tr>` : "";
@@ -259,7 +276,7 @@ function render(s) {
   out.push(h("Course Plan"), s.planNote.trim() ? `<p>${esc(s.planNote)}</p>` : "");
   out.push(`<table class="grid-table plan">
     <thead><tr><th>${esc(s.planUnit)}</th><th>Learning Objectives</th><th>Topics to be Covered</th><th>${esc(s.chapterHeading || "Chapter in the Text Book")}</th></tr></thead>
-    <tbody>${s.plan.map((r) => `<tr><td class="c">${cell(r.lectures)}</td><td>${cell(r.objective)}</td><td>${cell(r.topics)}</td><td>${cell(r.chapter)}</td></tr>`).join("")}</tbody>
+    <tbody>${s.plan.map((r) => `<tr><td class="c">${cell(r.lectures)}</td><td>${cell(r.objective)}</td><td>${bloom(r.bloom)}${cell(r.topics)}</td><td>${cell(r.chapter)}</td></tr>`).join("")}</tbody>
   </table>`);
 
   if (s.labEnabled) {

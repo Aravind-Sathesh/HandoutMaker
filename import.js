@@ -17,7 +17,7 @@ RULES
 4. "textbooks" and "references": leave out the label in front of each book ("T1.", "T2.", "R1.", "R2.", "1." and so on); the form numbers the books itself. Keep labels where the plan refers to a book, e.g. "T1: Ch. 5".
 5. Write each book as: Book name, Author (Year, Edition). For example: "Fundamentals of Database Systems, Elmasri, R. & Navathe, S. B. (2017, 7th Edition)". This is the one place to reorder the handout's wording. Keep the names and numbers exactly as printed, and leave out any part the handout does not give, e.g. "Power Electronics, C. W. Lander".
 6. "ic" is the Instructor-in-charge; "instructors" are the other instructors. Every other group of people the handout names (teaching assistants, tutorial instructors, lab instructors, research scholars, …) is one entry in "staff": {"heading": the group's heading as printed, "names": all its names in one string, separated by commas, e.g. "Ravi Teja, Sneha Iyer"}. Never put these groups in "extra".
-7. "plan": one entry per row of the course plan. "lectures" is only the number or range, e.g. "1" or "3-6". If there is no chapter or reading column, "chapter" is "". "planUnit" is "Week" if the plan is numbered by week, otherwise "Lecture No.". The top-level "prereq" holds the course prerequisites, or "".
+7. "plan": one entry per row of the course plan. "lectures" is only the number or range, e.g. "1" or "3-6". If there is no chapter or reading column, "chapter" is "". "planUnit" is "Week" if the plan is numbered by week, otherwise "Lecture No.". "bloom" is the Bloom's taxonomy level (Remember, Understand, Apply, Analyze, Evaluate or Create) only if the handout states it; otherwise "". The top-level "prereq" holds the course prerequisites, or "".
 8. "evaluation": one entry per component. "weight" is a number without %, e.g. 30. Write CB and OB out as "Closed Book" and "Open Book". "evalNote" is any remark printed just below the evaluation table, e.g. which part is held before the mid-semester test.
 9. "labEnabled" is true only if the handout lists lab experiments. "experiments": one entry per experiment, {"name": the experiment, without its number, "ref": its reference to the text, or ""}.
 10. Sections with no field of their own (attendance, project guidelines, …) go in "extra" as {"heading": …, "body": …}.
@@ -66,6 +66,7 @@ const SAMPLE_HANDOUT = {
         'To understand the evolution of database systems and the architecture of modern DBMS.',
       topics:
         'Introduction to Database Systems; File System Limitations; Three-Schema Architecture; Data Independence.',
+      bloom: 'Understand',
       chapter: 'T1: Ch. 1 & 2',
     },
     {
@@ -74,6 +75,7 @@ const SAMPLE_HANDOUT = {
         'To understand the relational data model and integrity constraints.',
       topics:
         'Relational Data Model; Keys; Entity Integrity; Referential Integrity.',
+      bloom: 'Apply',
       chapter: 'T1: Ch. 5',
     },
   ],
