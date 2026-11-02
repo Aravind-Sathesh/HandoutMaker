@@ -1,0 +1,13 @@
+create-handout (Handout Builder)
+Copyright 2026 Aravind Sathesh and contributors
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+This product bundles the following third-party software:
+
+  Paged.js v0.4.3 (vendor/paged.js)
+  Copyright the Paged.js contributors
+  Licensed under the MIT License
+  https://gitlab.coko.foundation/pagedjs/pagedjs
+
+  The MIT licence text is carried in the header of vendor/paged.js.

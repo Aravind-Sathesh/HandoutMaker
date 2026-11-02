@@ -35,3 +35,13 @@ v2 is the document you hand to someone who needs the recording inventory. v3 is 
 - The notes at the top of the form flag missing required fields and weightage that doesn't total 100%. Lecture-numbering gaps are checked on v1 only.
 
 Files: `handout.js` is the document (markup, print styles, page-break rules), `app.js` is the form, `vendor/paged.js` is Paged.js 0.4.3 (MIT), and the logos are in `assets/`.
+
+## Status
+
+Maintained. This builder is a live dependency of the curriculum analyzer: the Bloom
+level it writes into each lecture-plan row is what makes handout extraction
+deterministic downstream. See `CONTRIBUTING.md` for the two guarantees that must hold.
+
+## Licence
+
+Apache-2.0, see `LICENSE`. Bundles Paged.js v0.4.3 under MIT, see `NOTICE`.
