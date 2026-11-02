@@ -1,17 +1,15 @@
 // Course handout builder: one state object, a form that edits it, a preview that renders it.
 "use strict";
 
-const STORE = { v1: "handout-draft-v1", v2: "handout-draft-v2", v3: "handout-draft-v3" };
 const FORMAT_KEY = "handout-format";
 const formV1 = document.getElementById("form");
 const formV2 = document.getElementById("form-v2");
 const formV3 = document.getElementById("form-v3");
 const pages = document.getElementById("pages");
-let format = ["v2", "v3"].includes(localStorage.getItem(FORMAT_KEY)) ? localStorage.getItem(FORMAT_KEY) : "v1";
+let format = localStorage.getItem(FORMAT_KEY);
 
 function activeForm() {
-  if (format === "v3") return formV3;
-  return format === "v2" ? formV2 : formV1;
+  return fmt().form();
 }
 
 // Repeatable sections. `inline` rows are a single field labelled by `tag` (T1, R2, …); the
@@ -100,9 +98,83 @@ const LISTS_V3 = {
   ] },
 };
 
-function listSpec(key, fmt = format) {
-  if (fmt === "v3") return LISTS_V3[key];
-  return (fmt === "v2" ? LISTS_V2 : LISTS)[key];
+// Everything that differs between the three documents, in one table. Adding a format is
+// a row here, not a hunt for `format === …` through the file. Values that live in
+// another script, or read the DOM, are thunks so load order and timing stay irrelevant.
+const FORMATS = {
+  v1: {
+    store: "handout-draft-v1", form: () => formV1, lists: LISTS, defaults: defaultsV1,
+    render: (s) => render(s),
+    noun: "handout", titleWord: "Handout", fallbackFile: "handout",
+    totalId: "weight-total",
+    importHeading: "Import an existing handout",
+    importLead: "Have a handout from an earlier semester? A chatbot can move it into this form in four steps.",
+    importPrompt: () => importPrompt(choices()),
+    sampleFile: "handout-sample.json", sampleData: () => SAMPLE_HANDOUT,
+    required: { courseNo: "Course No.", courseTitle: "Course Title", ic: "Instructor-in-charge", scope: "Scope", year: "Academic year" },
+    checksPlan: true,
+    occupiedBy: ["courseNo", "scope"],
+    // An imported draft keeps only the rows it actually carried.
+    emptyMissingLists: true,
+    snapshot: () => ({ format, ...state }),
+    afterFill: () => { document.getElementById("lab-fields").hidden = !state.labEnabled; },
+  },
+  v2: {
+    store: "handout-draft-v2", form: () => formV2, lists: LISTS_V2, defaults: defaultsV2,
+    render: (s) => renderV2(s),
+    noun: "instructional design", titleWord: "Instructional design", fallbackFile: "instructional-design",
+    totalId: "weight-total-v2",
+    importHeading: "Import an instructional design",
+    importLead: "Have an instructional design already? A chatbot can move it into this form in four steps.",
+    importPrompt: () => importPromptV2(),
+    sampleFile: "design-sample.json", sampleData: () => SAMPLE_DESIGN,
+    required: { courseNo: "Course No(s)", courseTitle: "Course Title" },
+    occupiedBy: ["courseNo", "courseTitle"],
+    normalizeModules: (v, notes) => normalizeModules(v, notes),
+    // Older designs spelled these fields the way v1 does.
+    aliases: { evaluation: { name: "component", type: "nature", no: "number" } },
+    snapshot: () => ({ format, ...state, modules: state.modules.filter((m) => m.title.trim() || m.activities.some(activityFilled)) }),
+    afterFill: () => { if (!state.modules.length) state.modules.push(blankModule()); renderModules(); },
+  },
+  v3: {
+    store: "handout-draft-v3", form: () => formV3, lists: LISTS_V3, defaults: defaultsV3,
+    render: (s) => renderV3(s),
+    noun: "course plan", titleWord: "Course plan", fallbackFile: "course-plan",
+    totalId: "weight-total-v3",
+    importHeading: "Import a course plan",
+    importLead: "Have a course plan already? A chatbot can move it into this form in four steps.",
+    importPrompt: () => importPromptV3(),
+    sampleFile: "plan-sample.json", sampleData: () => SAMPLE_PLAN,
+    required: { courseNo: "Course No(s)", courseTitle: "Course Title" },
+    occupiedBy: ["courseNo", "courseTitle"],
+    normalizeModules: (v, notes) => normalizePlan(v, notes),
+    hasPlanUI: true,
+    snapshot: () => ({
+      format,
+      ...state,
+      modules: state.modules.filter(planModuleHasBody).map((m) => ({
+        no: m.no,
+        title: m.title,
+        blocks: m.blocks.filter(blockFilled).map((b) => ({
+          kind: b.kind, code: b.code, topic: b.topic, contains: b.contains,
+          concepts: parseConcepts(b.conceptsText),
+          objective: b.objective, reading: b.reading, practice: b.practice, recordings: b.recordings,
+          links: parseLinks(b.linksText),
+        })),
+      })).filter((m) => m.title.trim() || m.blocks.length),
+    }),
+    afterFill: () => { if (!state.modules.length) state.modules.push(blankPlanModule()); renderPlan(); },
+  },
+};
+const DEFAULT_FORMAT = "v1";
+if (!FORMATS[format]) format = DEFAULT_FORMAT; // unset, or a format this build no longer has
+
+function fmt(f = format) {
+  return FORMATS[f] || FORMATS[DEFAULT_FORMAT];
+}
+
+function listSpec(key, f = format) {
+  return fmt(f).lists[key];
 }
 
 function defaultsV1() {
@@ -189,8 +261,7 @@ function defaultsV3() {
 }
 
 function defaults() {
-  if (format === "v3") return defaultsV3();
-  return format === "v2" ? defaultsV2() : defaultsV1();
+  return fmt().defaults();
 }
 
 function blankBlock() {
@@ -234,35 +305,35 @@ function activityLabel(a, i) {
 
 let state = load() || defaults();
 
-function load(fmt = format) {
+function load(f = format) {
   try {
-    const raw = localStorage.getItem(STORE[fmt]);
-    return raw ? normalize(JSON.parse(raw), [], fmt) : null;
+    const raw = localStorage.getItem(fmt(f).store);
+    return raw ? normalize(JSON.parse(raw), [], f) : null;
   } catch { return null; }
 }
 // Bring a draft into the shape the form expects: a saved draft, or JSON a chatbot wrote.
 // Whatever had to be changed or dropped is described in `notes`.
 function formatOf(data) {
   const f = String((data && data.format) || "").toLowerCase();
-  return f === "v2" || f === "v3" ? f : "v1";
+  return FORMATS[f] ? f : DEFAULT_FORMAT;
 }
 
-function normalize(data, notes = [], fmt = format) {
+function normalize(data, notes = [], f = format) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Expected a JSON object with the handout's fields.");
   const body = { ...data };
   delete body.format;
-  const base = fmt === "v3" ? defaultsV3() : fmt === "v2" ? defaultsV2() : defaultsV1();
+  const base = fmt(f).defaults();
   const out = {};
   for (const [k, def] of Object.entries(base)) {
     const v = body[k];
-    if (k === "modules") out[k] = v == null ? base.modules : (fmt === "v3" ? normalizePlan(v, notes) : normalizeModules(v, notes));
-    else if (listSpec(k, fmt)) out[k] = v == null ? (fmt === "v1" ? [] : base[k]) : normalizeList(k, v, notes, fmt);
+    if (k === "modules") out[k] = v == null ? base.modules : fmt(f).normalizeModules(v, notes);
+    else if (listSpec(k, f)) out[k] = v == null ? (fmt(f).emptyMissingLists ? [] : base[k]) : normalizeList(k, v, notes, f);
     else if (v == null) out[k] = def;
     else if (typeof def === "boolean") out[k] = v === true || v === "true";
     else out[k] = String(v);
   }
-  if (fmt === "v1" && body.labEnabled == null && out.experiments.length) out.labEnabled = true;
-  if (fmt === "v1") {
+  if (fmt(f).emptyMissingLists && body.labEnabled == null && out.experiments.length) out.labEnabled = true;
+  if (f === DEFAULT_FORMAT) {
     for (const [k, allowed] of Object.entries(choices())) {
       if (!allowed.includes(out[k])) {
         notes.push(`"${out[k]}" is not a ${k === "planUnit" ? "plan numbering" : k} option, so "${base[k]}" was kept.`);
@@ -352,8 +423,8 @@ function normalizePlan(value, notes) {
 
 // A list is rows of objects; a single-field list may also be plain strings, as the import
 // prompt asks for. Empty rows are dropped.
-function normalizeList(key, value, notes, fmt = format) {
-  const fields = listSpec(key, fmt).fields.map((fd) => fd.f);
+function normalizeList(key, value, notes, f = format) {
+  const fields = listSpec(key, f).fields.map((fd) => fd.f);
   if (!Array.isArray(value)) {
     notes.push(`"${key}" should be a list and was ignored.`);
     return [];
@@ -363,10 +434,8 @@ function normalizeList(key, value, notes, fmt = format) {
       if (item === null || typeof item !== "object" || Array.isArray(item)) item = { [fields[0]]: item };
       else item = { ...item };
       if (key === "glossary" && item.proposed == null && item.proposedNo != null) item.proposed = item.proposedNo;
-      if (key === "evaluation" && fmt === "v2") {
-        if (item.name == null && item.component != null) item.name = item.component;
-        if (item.type == null && item.nature != null) item.type = item.nature;
-        if (item.no == null && item.number != null) item.no = item.number;
+      for (const [to, from] of Object.entries((fmt(f).aliases || {})[key] || {})) {
+        if (item[to] == null && item[from] != null) item[to] = item[from];
       }
       // A list of names given as an array becomes one comma-separated string.
       const text = (v) => (Array.isArray(v) ? v.join(", ") : String(v ?? "")).trim();
@@ -407,32 +476,11 @@ function choices() {
   return Object.fromEntries([...formV1.querySelectorAll("select")].map((sel) => [sel.name, [...sel.options].map((o) => o.value)]));
 }
 function snapshot() {
-  if (format === "v3") {
-    return {
-      format,
-      ...state,
-      modules: state.modules.filter(planModuleHasBody).map((m) => ({
-        no: m.no,
-        title: m.title,
-        blocks: m.blocks.filter(blockFilled).map((b) => ({
-          kind: b.kind, code: b.code, topic: b.topic, contains: b.contains,
-          concepts: parseConcepts(b.conceptsText),
-          objective: b.objective, reading: b.reading, practice: b.practice, recordings: b.recordings,
-          links: parseLinks(b.linksText),
-        })),
-      })).filter((m) => m.title.trim() || m.blocks.length),
-    };
-  }
-  if (format !== "v2") return { format, ...state };
-  return {
-    format,
-    ...state,
-    modules: state.modules.filter((m) => m.title.trim() || m.activities.some(activityFilled)),
-  };
+  return fmt().snapshot();
 }
 function persist() {
   try {
-    localStorage.setItem(STORE[format], JSON.stringify(snapshot()));
+    localStorage.setItem(fmt().store, JSON.stringify(snapshot()));
     localStorage.setItem(FORMAT_KEY, format);
   } catch { /* private mode: draft stays in memory */ }
 }
@@ -448,14 +496,7 @@ function fillForm() {
     else input.value = state[input.name] ?? "";
   }
   for (const box of form.querySelectorAll("[data-list]")) renderList(box.dataset.list);
-  if (format === "v1") document.getElementById("lab-fields").hidden = !state.labEnabled;
-  else if (format === "v3") {
-    if (!state.modules.length) state.modules.push(blankPlanModule());
-    renderPlan();
-  } else {
-    if (!state.modules.length) state.modules.push(blankModule());
-    renderModules();
-  }
+  fmt().afterFill();
   syncSelects(form);
 }
 
@@ -725,7 +766,7 @@ function onFormInput(e) {
   const t = e.target;
   if (t.dataset.mod != null && t.dataset.f && !t.dataset.list) {
     const mod = state.modules[+t.dataset.mod];
-    if (format === "v3") {
+    if (fmt().hasPlanUI) {
       if (t.dataset.ai != null) mod.blocks[+t.dataset.ai][t.dataset.f] = t.dataset.f === "kind" ? canonKind(t.value) : t.value;
       else mod[t.dataset.f] = t.value;
       const label = formV3.querySelector(`#modules-v3 .activity-label[data-mod="${t.dataset.mod}"][data-ai="${t.dataset.ai}"]`);
@@ -756,7 +797,7 @@ function onFormClick(e) {
   const b = e.target.closest("button[data-act]");
   if (!b) return;
   if (/-module$|-activity$/.test(b.dataset.act)) {
-    if (format === "v3") onPlanClick(b);
+    if (fmt().hasPlanUI) onPlanClick(b);
     else onModuleClick(b);
     return;
   }
@@ -797,15 +838,13 @@ function parseRange(s) {
 
 function issues(s) {
   const list = [];
-  const required = format === "v1"
-    ? { courseNo: "Course No.", courseTitle: "Course Title", ic: "Instructor-in-charge", scope: "Scope", year: "Academic year" }
-    : { courseNo: "Course No(s)", courseTitle: "Course Title" };
+  const required = fmt().required;
   const missing = Object.entries(required).filter(([k]) => !String(s[k]).trim()).map(([, v]) => v);
   if (missing.length) list.push(`Still to fill: ${missing.join(", ")}.`);
 
   const total = s.evaluation.reduce((a, r) => a + (Number(r.weight) || 0), 0);
   if (total !== 100) list.push(`Evaluation weightage adds up to ${total}%, not 100%.`);
-  if (format !== "v1") return list;
+  if (!fmt().checksPlan) return list;
 
   let prev = null;
   s.plan.forEach((r, i) => {
@@ -833,7 +872,7 @@ function refreshPreview() {
     while (dirty) {
       dirty = false;
       try {
-        const n = await paginate(format === "v3" ? renderV3(state) : format === "v2" ? renderV2(state) : render(state), pages);
+        const n = await paginate(fmt().render(state), pages);
         document.getElementById("page-count").textContent = `${n} page${n === 1 ? "" : "s"}`;
       } catch (err) {
         console.error(err);
@@ -864,7 +903,7 @@ function update() {
   const found = issues(state);
   document.getElementById("issues").innerHTML = found.map((t) => `<li>${esc(t)}</li>`).join("");
   const total = state.evaluation.reduce((a, r) => a + (Number(r.weight) || 0), 0);
-  const tEl = document.getElementById(format === "v3" ? "weight-total-v3" : format === "v2" ? "weight-total-v2" : "weight-total");
+  const tEl = document.getElementById(fmt().totalId);
   tEl.textContent = `Total weightage: ${total}%`;
   tEl.className = `total ${total === 100 ? "ok" : "bad"}`;
   persist();
@@ -872,17 +911,15 @@ function update() {
 
 function showFormat() {
   document.getElementById("format").value = format;
-  formV1.hidden = format !== "v1";
-  formV2.hidden = format !== "v2";
-  formV3.hidden = format !== "v3";
+  for (const [id, def] of Object.entries(FORMATS)) def.form().hidden = id !== format;
 }
 
 function setFormat(next) {
-  if (next !== "v1" && next !== "v2" && next !== "v3") return;
+  if (!FORMATS[next]) return;
   if (next === format) return;
   persist();
   format = next;
-  state = load(format) || defaults();
+  state = load() || defaults();
   showFormat();
   fillForm();
   update();
@@ -906,7 +943,7 @@ function adopt(data, notes = []) {
 document.getElementById("format").addEventListener("change", (e) => setFormat(e.target.value));
 
 document.getElementById("new").addEventListener("click", () => {
-  const noun = format === "v3" ? "course plan" : format === "v2" ? "instructional design" : "handout";
+  const noun = fmt().noun;
   if (!confirm(`Start a new ${noun}? The current draft will be cleared (save it first if you need it).`)) return;
   state = defaults();
   fillForm();
@@ -936,13 +973,13 @@ document.getElementById("open").addEventListener("change", async (e) => {
 document.getElementById("print").addEventListener("click", async () => {
   await (timer ? refreshPreview() : running); // print the current text, not the last render
   const title = document.title;
-  document.title = `${fileBase()} ${format === "v3" ? "Course plan" : format === "v2" ? "Instructional design" : "Handout"}`; // browsers use this as the PDF file name
+  document.title = `${fileBase()} ${fmt().titleWord}`; // browsers use this as the PDF file name
   window.print();
   document.title = title;
 });
 
 function fileBase() {
-  return (state.courseNo || (format === "v3" ? "course-plan" : format === "v2" ? "instructional-design" : "handout")).replace(/[^\w-]+/g, "_");
+  return (state.courseNo || fmt().fallbackFile).replace(/[^\w-]+/g, "_");
 }
 
 // ---------- import from an existing handout ----------
@@ -953,16 +990,9 @@ const importResult = document.getElementById("import-result");
 const importButton = document.getElementById("do-import");
 
 document.getElementById("import").addEventListener("click", () => {
-  const heading = format === "v3" ? "Import a course plan" : format === "v2" ? "Import an instructional design" : "Import an existing handout";
-  const lead = format === "v3"
-    ? "Have a course plan already? A chatbot can move it into this form in four steps."
-    : format === "v2"
-      ? "Have an instructional design already? A chatbot can move it into this form in four steps."
-      : "Have a handout from an earlier semester? A chatbot can move it into this form in four steps.";
-  const prompt = format === "v3" ? importPromptV3() : format === "v2" ? importPromptV2() : importPrompt(choices());
-  document.getElementById("import-heading").textContent = heading;
-  document.getElementById("import-lead").textContent = lead;
-  document.getElementById("import-prompt").value = prompt;
+  document.getElementById("import-heading").textContent = fmt().importHeading;
+  document.getElementById("import-lead").textContent = fmt().importLead;
+  document.getElementById("import-prompt").value = fmt().importPrompt();
   importJson.value = "";
   importJson.placeholder = `{ "format": "${format}", "courseNo": "…", "courseTitle": "…", … }`;
   importResult.replaceChildren();
@@ -983,9 +1013,7 @@ document.getElementById("copy-prompt").addEventListener("click", async (e) => {
 });
 
 document.getElementById("download-sample").addEventListener("click", () => {
-  if (format === "v3") downloadJson("plan-sample.json", SAMPLE_PLAN);
-  else if (format === "v2") downloadJson("design-sample.json", SAMPLE_DESIGN);
-  else downloadJson("handout-sample.json", SAMPLE_HANDOUT);
+  downloadJson(fmt().sampleFile, fmt().sampleData());
 });
 
 importButton.addEventListener("click", () => {
@@ -998,7 +1026,7 @@ importButton.addEventListener("click", () => {
     importResult.replaceChildren(el("p", { class: "error" }, err.message));
     return;
   }
-  const occupied = format === "v1" ? (state.courseNo.trim() || state.scope.trim()) : (state.courseNo.trim() || state.courseTitle.trim());
+  const occupied = fmt().occupiedBy.some((k) => String(state[k] ?? "").trim());
   if (occupied && !confirm("Replace what is in the form now with the imported document?")) return;
   try {
     adopt(data, notes);
