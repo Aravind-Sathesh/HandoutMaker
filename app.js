@@ -1116,38 +1116,49 @@ function popupKeys(e) {
   return true;
 }
 
-// Selects
+// Selects: the button shows the option's text, the hidden select keeps its value.
 function openSelect(button) {
   const select = button.nextElementSibling;
-  openPopup(button, [...select.options].map((o) => o.value), select.value, (v) => {
-    select.value = v;
+  const options = [...select.options];
+  openPopup(button, options.map((o) => o.text), select.selectedOptions[0]?.text, (text) => {
+    select.selectedIndex = options.findIndex((o) => o.text === text);
     select.dispatchEvent(new Event("input", { bubbles: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
     syncSelects();
     button.focus();
   });
 }
-function syncSelects(form = activeForm()) {
-  for (const b of form.querySelectorAll("button.select")) b.textContent = b.nextElementSibling.value;
+function syncSelects() {
+  for (const b of document.querySelectorAll("button.select")) b.textContent = b.nextElementSibling.selectedOptions[0]?.text ?? "";
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("button.select");
+  if (!b) return;
+  if (anchor === b) closePopup();
+  else openSelect(b);
+});
+document.addEventListener("keydown", (e) => {
+  const b = e.target.closest?.("button.select");
+  if (!b || (anchor === b && popupKeys(e))) return;
+  if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
+    e.preventDefault();
+    openSelect(b);
+  }
+});
+// A button fires its click on Space's keyup; the keydown already opened or chose.
+document.addEventListener("keyup", (e) => { if (e.key === " " && e.target.closest?.("button.select")) e.preventDefault(); });
+
+function customSelects(root) {
+  for (const select of root.querySelectorAll("select")) {
+    select.hidden = true;
+    // The button comes first so the surrounding <label> labels it, not the hidden select.
+    const label = select.getAttribute("aria-label");
+    select.before(el("button", { type: "button", class: "select", "aria-haspopup": "listbox", "aria-expanded": "false", ...(label && { "aria-label": label }) }));
+  }
 }
 function bindForm(form) {
   form.addEventListener("input", onFormInput);
   form.addEventListener("click", onFormClick);
-  form.addEventListener("click", (e) => {
-    const b = e.target.closest("button.select");
-    if (!b) return;
-    if (anchor === b) closePopup();
-    else openSelect(b);
-  });
-  form.addEventListener("keydown", (e) => {
-    const b = e.target.closest?.("button.select");
-    if (!b || (anchor === b && popupKeys(e))) return;
-    if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
-      e.preventDefault();
-      openSelect(b);
-    }
-  });
-  // A button fires its click on Space's keyup; the keydown already opened or chose.
-  form.addEventListener("keyup", (e) => { if (e.key === " " && e.target.closest?.("button.select")) e.preventDefault(); });
   form.addEventListener("focusin", (e) => { if (e.target.dataset?.suggest) suggest(e.target); });
   form.addEventListener("focusout", (e) => { if (e.target === anchor && e.target.dataset.suggest) closePopup(); });
   form.addEventListener("input", (e) => { if (e.target.dataset?.suggest && e.isTrusted) suggest(e.target); });
@@ -1155,11 +1166,7 @@ function bindForm(form) {
     if (!e.target.dataset?.suggest || popupKeys(e)) return;
     if (e.key === "ArrowDown") { e.preventDefault(); suggest(e.target); }
   });
-  for (const select of form.querySelectorAll("select")) {
-    select.hidden = true;
-    // The button comes first so the surrounding <label> labels it, not the hidden select.
-    select.before(el("button", { type: "button", class: "select", "aria-haspopup": "listbox", "aria-expanded": "false" }));
-  }
+  customSelects(form);
 }
 
 // Text fields with suggestions
@@ -1175,6 +1182,7 @@ function suggest(input) {
 bindForm(formV1);
 bindForm(formV2);
 bindForm(formV3);
+customSelects(document.querySelector(".bar"));
 showFormat();
 fillForm();
 update();

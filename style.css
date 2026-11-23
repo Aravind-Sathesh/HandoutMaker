@@ -54,7 +54,7 @@ body {
   display: flex; align-items: center; gap: 8px;
   margin: 0; font-size: 13px; font-weight: 500; white-space: nowrap;
 }
-.bar label.format-switch select { width: auto; margin: 0; padding: 6px 28px 6px 10px; font-size: 13px; }
+.bar label.format-switch button.select { width: auto; margin: 0; font-size: 13px; }
 
 button, .button {
   font: inherit; font-size: 13px; cursor: pointer;
