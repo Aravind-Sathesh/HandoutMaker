@@ -81,7 +81,7 @@ button.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--i
 
 /* ---------- layout ---------- */
 main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-.editor { max-width: 720px; width: 100%; margin: 0 auto; padding: 24px 16px 64px; }
+.editor { max-width: 720px; width: 100%; margin: 0 auto; padding: 24px 16px 48px; }
 
 .issues {
   list-style: none; margin: 0 0 16px; padding: 10px 14px;
@@ -260,6 +260,15 @@ button.icon:hover { color: var(--ink); border-color: var(--line); }
 .import-result ul { margin: 0; padding-left: 18px; color: var(--warn); }
 .import-result .error { color: var(--warn); margin: 0; }
 
+/* Pinned under both panes; the preview's height leaves room for it. */
+.credits {
+  position: sticky; bottom: 0; z-index: 10;
+  height: 28px; line-height: 27px; text-align: center; font-size: 12px; color: var(--muted);
+  background: var(--panel); border-top: 1px solid var(--line);
+}
+.credits a { color: var(--ink); text-decoration: none; }
+.credits a:hover { text-decoration: underline; }
+
 /* ---------- welcome ---------- */
 .welcome { width: min(520px, calc(100vw - 32px)); padding: 28px 28px 24px; }
 .welcome-icon { display: block; margin-bottom: 14px; }
@@ -278,7 +287,7 @@ button.icon:hover { color: var(--ink); border-color: var(--line); }
 .welcome-actions { flex-direction: row; justify-content: flex-end; margin-top: 20px; }
 
 /* ---------- preview ---------- */
-.preview { position: sticky; top: 57px; height: calc(100vh - 57px); display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--preview); }
+.preview { position: sticky; top: 57px; height: calc(100vh - 57px - 28px); display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--preview); }
 .preview-head { padding: 10px 16px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--panel); }
 .preview-head span { font-weight: 400; color: var(--muted); margin-left: 6px; }
 .preview-holder { flex: 1; overflow: auto; padding: 16px; }
@@ -295,7 +304,7 @@ button.icon:hover { color: var(--ink); border-color: var(--line); }
 
 /* ---------- print: only the laid-out pages ---------- */
 @media print {
-  .bar, .editor, .preview-head { display: none !important; }
+  .bar, .editor, .preview-head, .credits { display: none !important; }
   main { display: block; padding: 0; }
   .preview, .preview-holder, .pages-sizer { position: static; width: auto !important; height: auto !important; overflow: visible; padding: 0; border: 0; }
   .pages { transform: none !important; width: auto; }
