@@ -18,27 +18,26 @@
   --preview: #e9e9ec;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111113;
-    --panel: #18181b;
-    --ink: #f4f4f5;
-    --muted: #a1a1aa;
-    --line: #2e2e33;
-    --field: #111113;
-    --sunken: #141416;
-    --shadow: 0 8px 24px rgba(0,0,0,.5);
-    --accent: #2563eb;
-    --accent-ink: #ffffff;
-    --accent-soft: rgba(37, 99, 235, .3);
-    --hover: #222226;
-    --warn: #fbbf24;
-    --warn-bg: rgba(251, 191, 36, .07);
-    --warn-line: rgba(251, 191, 36, .45);
-    --ok: #4ade80;
-    --preview: #0c0c0e;
-    color-scheme: dark;
-  }
+/* Set on <html> before first paint, from the saved choice or the system setting. */
+:root[data-theme="dark"] {
+  --bg: #111113;
+  --panel: #18181b;
+  --ink: #f4f4f5;
+  --muted: #a1a1aa;
+  --line: #2e2e33;
+  --field: #111113;
+  --sunken: #141416;
+  --shadow: 0 8px 24px rgba(0,0,0,.5);
+  --accent: #2563eb;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(37, 99, 235, .3);
+  --hover: #222226;
+  --warn: #fbbf24;
+  --warn-bg: rgba(251, 191, 36, .07);
+  --warn-line: rgba(251, 191, 36, .45);
+  --ok: #4ade80;
+  --preview: #0c0c0e;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -234,6 +233,10 @@ button.select[aria-expanded="true"] { border-color: var(--muted); }
 }
 button.icon { width: 30px; height: 30px; padding: 0; border-color: transparent; color: var(--muted); }
 button.icon:hover { color: var(--ink); border-color: var(--line); }
+.theme-toggle { width: 34px; padding: 0; color: var(--muted); }
+.theme-toggle:hover { color: var(--ink); }
+.theme-toggle svg { width: 16px; height: 16px; }
+:root[data-theme="dark"] .theme-toggle .moon, :root:not([data-theme="dark"]) .theme-toggle .sun { display: none; }
 .dialog > .hint { margin: 4px 0 0; font-size: 13px; }
 
 .steps { list-style: none; counter-reset: step; margin: 18px 0 0; padding: 0; }

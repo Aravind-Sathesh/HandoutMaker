@@ -978,6 +978,12 @@ document.getElementById("print").addEventListener("click", async () => {
   document.title = title;
 });
 
+document.getElementById("theme").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("theme", next); } catch { /* private mode: lasts for this visit */ }
+});
+
 function fileBase() {
   return (state.courseNo || fmt().fallbackFile).replace(/[^\w-]+/g, "_");
 }
