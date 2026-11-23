@@ -423,6 +423,35 @@
       </ol>
     </dialog>
 
+    <dialog id="welcome" class="dialog welcome" aria-labelledby="welcome-title">
+      <img class="welcome-icon" src="assets/icon.svg" alt="" width="52" height="52" />
+      <h2 id="welcome-title">Welcome, Professor</h2>
+      <p class="hint">
+        Write your Course Handout Part II as a form and get a PDF in the institute layout.
+        The preview on the right updates as you type, and nothing leaves your browser.
+      </p>
+
+      <div class="welcome-start">
+        <h3>Start from last semester's handout</h3>
+        <p>
+          Have an older Part II handout? Import it instead of typing it out again. A
+          chatbot such as ChatGPT, Claude or Gemini moves it into the form, and you only
+          change what is new this semester.
+        </p>
+        <button type="button" id="welcome-import" class="primary">Import an existing handout</button>
+      </div>
+
+      <ul class="welcome-points">
+        <li><b>Print / PDF</b> saves the finished handout through your browser's print dialog.</li>
+        <li><b>Save draft</b> downloads a file you can open here later to pick up where you left off.</li>
+        <li><b>Document</b> switches to the instructional design or course plan formats.</li>
+      </ul>
+
+      <form method="dialog" class="welcome-actions">
+        <button>Start from scratch</button>
+      </form>
+    </dialog>
+
     <script src="vendor/paged.js"></script>
     <script src="handout.js"></script>
     <script src="import.js"></script>

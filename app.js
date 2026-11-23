@@ -1193,3 +1193,16 @@ showFormat();
 fillForm();
 update();
 refreshPreview();
+
+// ---------- first visit ----------
+// Shown once. Most professors arrive with last semester's v1 handout, so import leads.
+const welcome = document.getElementById("welcome");
+try { if (!localStorage.getItem("welcomed")) welcome.showModal(); } catch { /* storage blocked: skip it */ }
+welcome.addEventListener("close", () => {
+  try { localStorage.setItem("welcomed", "1"); } catch {}
+});
+document.getElementById("welcome-import").addEventListener("click", () => {
+  welcome.close();
+  setFormat("v1");
+  document.getElementById("import").click();
+});

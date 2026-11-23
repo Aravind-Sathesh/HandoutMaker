@@ -260,6 +260,23 @@ button.icon:hover { color: var(--ink); border-color: var(--line); }
 .import-result ul { margin: 0; padding-left: 18px; color: var(--warn); }
 .import-result .error { color: var(--warn); margin: 0; }
 
+/* ---------- welcome ---------- */
+.welcome { width: min(520px, calc(100vw - 32px)); padding: 28px 28px 24px; }
+.welcome-icon { display: block; margin-bottom: 14px; }
+.welcome h2 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+.welcome > .hint { margin: 6px 0 0; font-size: 14px; }
+.welcome-start {
+  margin-top: 20px; padding: 16px 18px 18px;
+  background: var(--sunken); border: 1px solid var(--line); border-radius: 10px;
+}
+.welcome-start h3 { margin: 0 0 4px; font-size: 14px; }
+.welcome-start p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+.welcome-start button { width: 100%; }
+.welcome-points { margin: 18px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+.welcome-points li { margin-top: 6px; }
+.welcome-points b { color: var(--ink); font-weight: 600; }
+.welcome-actions { flex-direction: row; justify-content: flex-end; margin-top: 20px; }
+
 /* ---------- preview ---------- */
 .preview { position: sticky; top: 57px; height: calc(100vh - 57px); display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--preview); }
 .preview-head { padding: 10px 16px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--panel); }
