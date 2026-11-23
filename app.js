@@ -57,7 +57,7 @@ const LISTS_V2 = {
     fields: [{ f: "text", ph: "Identify …" }] },
   glossary: { add: "Add term", title: (r, i) => {
     const name = r.type.trim() || `Term ${i + 1}`;
-    return r.proposed.trim() ? `${name} — ${r.proposed.trim()}` : name;
+    return r.proposed.trim() ? `${name} · ${r.proposed.trim()}` : name;
   }, fields: [
     { f: "type", label: "Type", ph: "Module", half: true },
     { f: "legend", label: "Legend", ph: "M", half: true },
@@ -67,7 +67,7 @@ const LISTS_V2 = {
   workload: { add: "Add row", title: (r, i) => {
     const label = r.label.trim() || `Row ${i + 1}`;
     const value = r.value.trim().split("\n")[0];
-    return value ? `${label} — ${value}` : label;
+    return value ? `${label} · ${value}` : label;
   }, fields: [
     { f: "label", label: "Item", ph: "No of instruction modules" },
     { f: "value", label: "Value", area: 2, ph: "11" },
@@ -299,7 +299,7 @@ function moduleTitle(m, i) {
   return `Block ${i + 1}`;
 }
 function activityLabel(a, i) {
-  if (a.code.trim() && a.title.trim()) return `${a.code.trim()} — ${a.title.trim()}`;
+  if (a.code.trim() && a.title.trim()) return `${a.code.trim()} · ${a.title.trim()}`;
   return a.code.trim() || a.title.trim() || `Activity ${i + 1}`;
 }
 
@@ -659,7 +659,7 @@ function onModuleClick(b) {
 
 function blockLabel(b, i) {
   const code = [b.kind, b.code].filter((x) => String(x || "").trim()).join(" ");
-  if (code && b.topic.trim()) return `${code} — ${b.topic.trim()}`;
+  if (code && b.topic.trim()) return `${code} · ${b.topic.trim()}`;
   return code || b.topic.trim() || `Block ${i + 1}`;
 }
 
@@ -682,7 +682,7 @@ function planCard(b, mi, j) {
       el("label", {}, "Topic", field("input", { ...at, "data-f": "topic", placeholder: "What a database is", "aria-label": `Topic ${j + 1}` }, b.topic)),
       el("label", {}, "Reading", field("input", { ...at, "data-f": "reading", placeholder: "T1: Ch. 1", "aria-label": `Reading ${j + 1}` }, b.reading))),
     el("label", {}, "What this block covers", field("textarea", { ...at, "data-f": "contains", rows: 2, placeholder: "One or two sentences, from this block only.", "aria-label": `Coverage ${j + 1}` }, b.contains)),
-    el("label", {}, "Concepts", field("textarea", { ...at, "data-f": "conceptsText", rows: 3, placeholder: "Name — what it covers, one per line", "aria-label": `Concepts ${j + 1}` }, b.conceptsText)),
+    el("label", {}, "Concepts", field("textarea", { ...at, "data-f": "conceptsText", rows: 3, placeholder: "Name: what it covers, one per line", "aria-label": `Concepts ${j + 1}` }, b.conceptsText)),
     el("label", {}, "Objective", field("textarea", { ...at, "data-f": "objective", rows: 2, placeholder: "What the student can do with these concepts.", "aria-label": `Objective ${j + 1}` }, b.objective)),
     el("label", {}, "Contact hour or homework", field("textarea", { ...at, "data-f": "practice", rows: 2, placeholder: "Problems, or the homework sheet. Not a retelling of the recordings.", "aria-label": `Practice ${j + 1}` }, b.practice)),
     el("label", {}, "Recordings", field("input", { ...at, "data-f": "recordings", placeholder: "Optional note, not the body of the block", "aria-label": `Recordings ${j + 1}` }, b.recordings)),

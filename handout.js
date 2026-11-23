@@ -290,7 +290,7 @@ function render(s) {
   const total = s.evaluation.reduce((a, r) => a + (Number(r.weight) || 0), 0);
   out.push(h("Evaluation Scheme"), `<table class="grid-table">
     <thead><tr><th>S. No.</th><th>Evaluation Component</th><th>Duration</th><th>Weightage (%)</th><th>Date &amp; Time</th><th>Nature of Component</th></tr></thead>
-    <tbody>${s.evaluation.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${cell(r.component)}</td><td class="c">${cell(r.duration) || "—"}</td><td class="c">${cell(r.weight)}</td><td class="c">${cell(r.schedule)}</td><td class="c">${cell(r.nature)}</td></tr>`).join("")}</tbody>
+    <tbody>${s.evaluation.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${cell(r.component)}</td><td class="c">${cell(r.duration) || "-"}</td><td class="c">${cell(r.weight)}</td><td class="c">${cell(r.schedule)}</td><td class="c">${cell(r.nature)}</td></tr>`).join("")}</tbody>
     <tfoot><tr><td></td><td>Total</td><td></td><td class="c">${total}</td><td></td><td></td></tr></tfoot>
   </table>`);
   if (s.evalNote.trim()) out.push(prose(s.evalNote));
@@ -425,7 +425,7 @@ function parseConcepts(text) {
   return String(text || "").split("\n").map((line) => {
     const t = line.trim();
     if (!t) return null;
-    const m = /^(.*?)\s+[—–-]\s+(.*)$/.exec(t);
+    const m = /^(.*?):\s+(.*)$/.exec(t);
     if (m) return { name: m[1].trim(), contains: m[2].trim() };
     return { name: t, contains: "" };
   }).filter(Boolean);
@@ -436,7 +436,7 @@ function conceptsToText(value) {
   return value.map((c) => {
     if (c == null) return "";
     if (typeof c !== "object") return String(c);
-    return c.contains ? `${c.name} — ${c.contains}` : (c.name || "");
+    return c.contains ? `${c.name}: ${c.contains}` : (c.name || "");
   }).filter(Boolean).join("\n");
 }
 function parseLinks(text) {
@@ -577,5 +577,5 @@ function renderV3(s) {
 function conceptsCell(text) {
   const items = parseConcepts(text);
   if (!items.length) return "";
-  return items.map((c) => (c.contains ? `<b>${esc(c.name)}</b> — ${esc(c.contains)}` : esc(c.name))).join("<br>");
+  return items.map((c) => (c.contains ? `<b>${esc(c.name)}</b>: ${esc(c.contains)}` : esc(c.name))).join("<br>");
 }
